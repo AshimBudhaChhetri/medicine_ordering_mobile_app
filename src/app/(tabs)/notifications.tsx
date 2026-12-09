@@ -215,7 +215,7 @@ export default function NotificationsScreen() {
       );
       setUnreadCount((prev) => Math.max(0, prev - 1));
 
-      notificationService.markAsRead(item.id).catch(() => {});
+      notificationService.markAsRead(item.id).catch(() => { });
     }
 
     router.push(notificationRoute(item.data ?? {}));
@@ -252,10 +252,10 @@ export default function NotificationsScreen() {
           styles.container,
           contentMaxWidth
             ? {
-                width: "100%",
-                maxWidth: contentMaxWidth,
-                alignSelf: "center",
-              }
+              width: "100%",
+              maxWidth: contentMaxWidth,
+              alignSelf: "center",
+            }
             : undefined,
         ]}
       >

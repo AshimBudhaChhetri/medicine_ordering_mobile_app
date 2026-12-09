@@ -1,9 +1,9 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { useQuery } from "@tanstack/react-query";
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
 import { useCallback, useRef, useState } from "react";
 import {
-  ActivityIndicator,
   FlatList,
   Pressable,
   RefreshControl,
@@ -16,6 +16,7 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { getMediaUrl } from "../../config/api";
 import { TopBar } from "../../components/TopBar";
+import { ListRowSkeleton } from "../../components/Skeleton";
 import { useAuth } from "../../context/AuthContext";
 import { ChatConversation, chatService } from "../../services/chatService";
 
@@ -130,8 +131,6 @@ function ConversationCard({ item, myId }: { item: ChatConversation; myId: string
 
 export default function MessagingScreen() {
   const { user, isMR } = useAuth();
-  const [conversations, setConversations] = useState<ChatConversation[]>([]);
-  const [isLoading, setIsLoading] = useState(true);
   const [isRefreshing, setIsRefreshing] = useState(false);
   const [search, setSearch] = useState("");
   const hasEnsuredSuperadminDM = useRef(false);
@@ -154,29 +153,35 @@ export default function MessagingScreen() {
     }
   }, [isMR]);
 
-  const load = useCallback(async () => {
-    try {
+  const userId = user?.id ?? "anon";
+  const conversationsQuery = useQuery({
+    queryKey: ["conversations", userId],
+    queryFn: async () => {
       await ensureSuperadminDM();
       const data = await chatService.getConversations();
-      setConversations(data ?? []);
-    } catch {
-      setConversations([]);
-    } finally {
-      setIsLoading(false);
-    }
-  }, [ensureSuperadminDM]);
+      return data ?? [];
+    },
+    enabled: Boolean(user),
+  });
+
+  const { refetch, isStale, isFetching } = conversationsQuery;
 
   useFocusEffect(
     useCallback(() => {
-      load();
-    }, [load])
+      if (isStale && !isFetching) {
+        refetch();
+      }
+    }, [isStale, isFetching, refetch])
   );
 
   const onRefresh = useCallback(async () => {
     setIsRefreshing(true);
-    await load();
+    await refetch();
     setIsRefreshing(false);
-  }, [load]);
+  }, [refetch]);
+
+  const conversations = conversationsQuery.data ?? [];
+  const isLoading = Boolean(user) && conversationsQuery.isPending;
 
   const filtered = conversations.filter((c) => {
     if (!search.trim()) return true;
@@ -216,8 +221,10 @@ export default function MessagingScreen() {
       </View>
 
       {isLoading ? (
-        <View style={styles.center}>
-          <ActivityIndicator size="small" color="#000000" />
+        <View style={styles.skeletonList}>
+          {Array.from({ length: 6 }).map((_, index) => (
+            <ListRowSkeleton key={index} />
+          ))}
         </View>
       ) : (
         <FlatList
@@ -258,7 +265,7 @@ const styles = StyleSheet.create({
     paddingBottom: 8,
   },
   screenTitle: {
-    fontSize: 24,
+    fontSize: 18,
     fontStyle: "italic",
     fontWeight: "normal",
     color: "#000000",
@@ -288,6 +295,10 @@ const styles = StyleSheet.create({
   },
   separator: { height: 1, backgroundColor: "#F3F4F6", marginLeft: 72 },
   center: { flex: 1, justifyContent: "center", alignItems: "center" },
+  skeletonList: {
+    paddingHorizontal: 20,
+    paddingTop: 16,
+  },
   empty: {
     alignItems: "center",
     justifyContent: "center",

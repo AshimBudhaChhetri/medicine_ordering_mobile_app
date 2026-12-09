@@ -60,10 +60,10 @@ export default function StockistDetailsScreen() {
   const onRefresh = useCallback(async () => {
     setIsRefreshing(true);
     await Promise.all([
-      refreshStockists().catch(() => {}),
-      refreshOrders().catch(() => {}),
-      loadStockist().catch(() => {}),
+      refreshStockists({ force: true }).catch(() => {}),
+      refreshOrders(undefined, { force: true }).catch(() => {}),
     ]);
+    await loadStockist().catch(() => {});
     setIsRefreshing(false);
   }, [refreshStockists, refreshOrders, loadStockist]);
 

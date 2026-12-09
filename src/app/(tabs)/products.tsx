@@ -34,33 +34,59 @@ export default function ProductsScreen() {
 
   useFocusEffect(
     useCallback(() => {
-      refreshProducts().catch(() => {});
+      refreshProducts().catch(() => { });
     }, [refreshProducts])
   );
 
   const onRefresh = useCallback(async () => {
     setIsRefreshing(true);
-    await refreshProducts().catch(() => {});
+    await refreshProducts(undefined, { force: true }).catch(() => { });
     setIsRefreshing(false);
   }, [refreshProducts]);
 
-  // Extract unique types for filtering
-  const productTypes = useMemo(() => {
-    const typesSet = new Set<string>();
-    products.forEach((p) => {
-      if (p.type && p.type.trim()) {
-        typesSet.add(p.type.trim());
+  // Product types sourced from the backend catalogue, with counts from the
+  // loaded products. Every active catalogue type is included, even ones that
+  // currently have no products, so the pills always mirror the backend.
+  const typeOptions = useMemo(() => {
+    const byName = new Map<string, { name: string; count: number }>();
+
+    for (const product of products) {
+      const name = product.type?.trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      const existing = byName.get(key);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        byName.set(key, { name, count: 1 });
       }
-    });
-    if (catalogOptions?.types) {
-      catalogOptions.types.forEach((t) => {
-        if (t.name && t.name.trim()) {
-          typesSet.add(t.name.trim());
-        }
-      });
     }
-    return ["ALL", ...Array.from(typesSet)];
+
+    for (const type of catalogOptions?.types ?? []) {
+      const name = type.name?.trim();
+      if (!name) continue;
+      const key = name.toLowerCase();
+      if (!byName.has(key)) {
+        byName.set(key, { name, count: 0 });
+      }
+    }
+
+    return Array.from(byName.values()).sort((a, b) =>
+      a.name.localeCompare(b.name)
+    );
   }, [products, catalogOptions]);
+
+  const pillOptions = useMemo(
+    () => [
+      { name: "ALL", label: "All", count: products.length },
+      ...typeOptions.map((type) => ({
+        name: type.name,
+        label: type.name,
+        count: type.count,
+      })),
+    ],
+    [typeOptions, products.length]
+  );
 
   // Filtered products list
   const filteredProducts = useMemo(() => {
@@ -152,8 +178,8 @@ export default function ProductsScreen() {
                       isOutOfStock
                         ? styles.stockBadgeOut
                         : isLowStock
-                        ? styles.stockBadgeLow
-                        : styles.stockBadgeIn,
+                          ? styles.stockBadgeLow
+                          : styles.stockBadgeIn,
                     ]}
                   >
                     <Text
@@ -162,8 +188,8 @@ export default function ProductsScreen() {
                         isOutOfStock
                           ? styles.stockTextOut
                           : isLowStock
-                          ? styles.stockTextLow
-                          : styles.stockTextIn,
+                            ? styles.stockTextLow
+                            : styles.stockTextIn,
                       ]}
                     >
                       {isOutOfStock
@@ -183,10 +209,10 @@ export default function ProductsScreen() {
           { paddingHorizontal: gutter },
           contentMaxWidth
             ? {
-                width: "100%",
-                maxWidth: contentMaxWidth,
-                alignSelf: "center",
-              }
+              width: "100%",
+              maxWidth: contentMaxWidth,
+              alignSelf: "center",
+            }
             : undefined,
         ]}
         refreshControl={
@@ -216,16 +242,60 @@ export default function ProductsScreen() {
                     pressed && styles.buttonPressed,
                   ]}
                   onPress={() => router.push("/product/add")}
+                  hitSlop={8}
+                  accessibilityLabel="Add Product"
                 >
-                  <MaterialCommunityIcons
-                    name="plus"
-                    size={18}
-                    color="#FFFFFF"
-                  />
-                  <Text style={styles.adminAddText}>Add Product</Text>
+                  <MaterialCommunityIcons name="plus" size={24} color="#000000" />
                 </Pressable>
               )}
             </View>
+
+            {/* TYPE FILTER PILLS */}
+            {typeOptions.length > 0 && (
+              <ScrollView
+                horizontal
+                nestedScrollEnabled
+                showsHorizontalScrollIndicator={false}
+                style={styles.pillScroll}
+                contentContainerStyle={styles.filterRow}
+              >
+                {pillOptions.map((option) => {
+                  const isSelected = selectedType === option.name;
+                  return (
+                    <Pressable
+                      key={option.name}
+                      onPress={() => setSelectedType(option.name)}
+                      style={[
+                        styles.filterPill,
+                        isSelected
+                          ? styles.filterPillActive
+                          : styles.filterPillInactive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.pillLabel,
+                          isSelected
+                            ? styles.pillLabelActive
+                            : styles.pillLabelInactive,
+                        ]}
+                      >
+                        {option.label}{" "}
+                        <Text
+                          style={
+                            isSelected
+                              ? styles.pillCountActive
+                              : styles.pillCountInactive
+                          }
+                        >
+                          {option.count}
+                        </Text>
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            )}
 
             {/* SEARCH BAR */}
             <View style={styles.searchBar}>
@@ -255,38 +325,6 @@ export default function ProductsScreen() {
                 </Pressable>
               )}
             </View>
-
-            {/* TYPE FILTER CHIPS */}
-            {productTypes.length > 2 && (
-              <ScrollView
-                horizontal
-                showsHorizontalScrollIndicator={false}
-                contentContainerStyle={styles.filterRow}
-              >
-                {productTypes.map((type) => {
-                  const isSelected = selectedType === type;
-                  return (
-                    <Pressable
-                      key={type}
-                      onPress={() => setSelectedType(type)}
-                      style={[
-                        styles.filterChip,
-                        isSelected && styles.filterChipSelected,
-                      ]}
-                    >
-                      <Text
-                        style={[
-                          styles.filterChipText,
-                          isSelected && styles.filterChipTextSelected,
-                        ]}
-                      >
-                        {type === "ALL" ? "All Items" : type}
-                      </Text>
-                    </Pressable>
-                  );
-                })}
-              </ScrollView>
-            )}
           </View>
         }
         ListEmptyComponent={
@@ -329,7 +367,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
   },
   scrollContent: {
-    paddingVertical: 16,
+    paddingTop: 12,
     paddingBottom: 100, // room for bottom bar and FAB
   },
   container: {
@@ -345,7 +383,7 @@ const styles = StyleSheet.create({
     flex: 1,
   },
   title: {
-    fontSize: 24,
+    fontSize: 18,
     fontStyle: "italic",
     fontWeight: "normal",
     color: "#000000",
@@ -358,23 +396,15 @@ const styles = StyleSheet.create({
     marginTop: 2,
   },
   adminAddButton: {
-    flexDirection: "row",
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: "center",
-    backgroundColor: colors.primary,
-    paddingHorizontal: 12,
-    paddingVertical: 8,
-    borderRadius: 8,
-    borderWidth: 1,
-    borderColor: colors.primaryDark,
-    gap: 4,
-  },
-  adminAddText: {
-    color: "#FFFFFF",
-    fontSize: 13,
-    fontWeight: "500",
+    justifyContent: "center",
   },
   buttonPressed: {
     opacity: 0.85,
+    backgroundColor: "#edededff"
   },
   searchBar: {
     flexDirection: "row",
@@ -383,7 +413,7 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     height: 44,
     paddingHorizontal: 14,
-    marginTop: 14,
+    marginTop: 0,
     marginBottom: 12,
   },
   searchInput: {
@@ -397,26 +427,39 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     gap: 8,
     paddingBottom: 12,
+    paddingRight: 14,
   },
-  filterChip: {
-    paddingHorizontal: 12,
+  pillScroll: {
+    flexGrow: 0,
+  },
+  filterPill: {
+    paddingHorizontal: 14,
     paddingVertical: 6,
     borderRadius: 16,
-    backgroundColor: "#FFFFFF",
-    borderWidth: 1,
-    borderColor: colors.border,
   },
-  filterChipSelected: {
+  filterPillActive: {
     backgroundColor: colors.primary,
-    borderColor: colors.primary,
   },
-  filterChipText: {
-    fontSize: 12,
-    fontWeight: "400",
-    color: "#000000",
+  filterPillInactive: {
+    backgroundColor: "#F3F4F6",
   },
-  filterChipTextSelected: {
+  pillLabel: {
+    fontSize: 13,
+  },
+  pillLabelActive: {
     color: "#FFFFFF",
+    fontWeight: "500",
+  },
+  pillLabelInactive: {
+    color: "#9CA3AF",
+    fontWeight: "400",
+  },
+  pillCountActive: {
+    color: "#FFFFFF",
+    fontWeight: "500",
+  },
+  pillCountInactive: {
+    color: "#6B7280",
     fontWeight: "500",
   },
   loadingContainer: {

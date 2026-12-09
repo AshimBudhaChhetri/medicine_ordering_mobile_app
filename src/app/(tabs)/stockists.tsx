@@ -7,6 +7,7 @@ import {
   Platform,
   Pressable,
   RefreshControl,
+  ScrollView,
   StyleSheet,
   Text,
   TextInput,
@@ -29,6 +30,7 @@ export default function StockistsScreen() {
   const { requests, refreshOrders } = useRequests();
 
   const [search, setSearch] = useState("");
+  const [selectedArea, setSelectedArea] = useState<string>("ALL");
   const [isRefreshing, setIsRefreshing] = useState(false);
 
   const { isTablet, gutter, contentMaxWidth } = useResponsive();
@@ -44,8 +46,8 @@ export default function StockistsScreen() {
   const onRefresh = useCallback(async () => {
     setIsRefreshing(true);
     await Promise.all([
-      refreshStockists().catch(() => { }),
-      refreshOrders().catch(() => { }),
+      refreshStockists({ force: true }).catch(() => { }),
+      refreshOrders(undefined, { force: true }).catch(() => { }),
     ]);
     setIsRefreshing(false);
   }, [refreshStockists, refreshOrders]);
@@ -61,21 +63,43 @@ export default function StockistsScreen() {
     return map;
   }, [requests]);
 
+  // Unique areas (with stockist counts) for the filter pills
+  const areaOptions = useMemo(() => {
+    const map = new Map<string, { id: string; name: string; count: number }>();
+    for (const stockist of stockists) {
+      const id = stockist.area?.id ?? stockist.areaId ?? "unassigned";
+      const name = stockist.area?.name ?? "Unassigned";
+      const existing = map.get(id);
+      if (existing) {
+        existing.count += 1;
+      } else {
+        map.set(id, { id, name, count: 1 });
+      }
+    }
+    const areas = Array.from(map.values()).sort((a, b) =>
+      a.name.localeCompare(b.name)
+    );
+    return [{ id: "ALL", name: "All", count: stockists.length }, ...areas];
+  }, [stockists]);
+
   // Filter stockists
   const filteredStockists = useMemo(() => {
     const query = search.trim().toLowerCase();
 
-    if (!query) {
-      return stockists;
-    }
-
     return stockists.filter((stockist) => {
+      if (selectedArea !== "ALL") {
+        const areaId = stockist.area?.id ?? stockist.areaId ?? "unassigned";
+        if (areaId !== selectedArea) return false;
+      }
+
+      if (!query) return true;
+
       return (
         stockist.name.toLowerCase().includes(query) ||
         stockist.location.toLowerCase().includes(query)
       );
     });
-  }, [search, stockists]);
+  }, [search, stockists, selectedArea]);
 
   return (
     <SafeAreaView style={styles.safeArea}>
@@ -189,24 +213,68 @@ export default function StockistsScreen() {
                 <Text style={styles.title}>Stockists</Text>
               </View>
 
-              {/* Tablet Add Button */}
-              {isTablet && isSuperAdmin && (
+              {/* Add New Stockist */}
+              {isSuperAdmin && (
                 <Pressable
                   style={({ pressed }) => [
-                    styles.addButtonTablet,
+                    styles.addIconButton,
                     pressed && styles.buttonPressed,
                   ]}
                   onPress={() => router.push("/stockist/add")}
+                  hitSlop={8}
+                  accessibilityLabel="Add New Stockist"
                 >
-                  <MaterialCommunityIcons
-                    name="store-plus-outline"
-                    size={20}
-                    color="#FFFFFF"
-                  />
-                  <Text style={styles.addButtonText}>Add Stockist</Text>
+                  <MaterialCommunityIcons name="plus" size={24} color="#000000ff" />
                 </Pressable>
               )}
             </View>
+
+            {/* AREA FILTER PILLS */}
+            {areaOptions.length > 1 && (
+              <ScrollView
+                horizontal
+                nestedScrollEnabled
+                showsHorizontalScrollIndicator={false}
+                style={styles.pillScroll}
+                contentContainerStyle={styles.filterPills}
+              >
+                {areaOptions.map((area) => {
+                  const isActive = selectedArea === area.id;
+                  return (
+                    <Pressable
+                      key={area.id}
+                      onPress={() => setSelectedArea(area.id)}
+                      style={[
+                        styles.filterPill,
+                        isActive
+                          ? styles.filterPillActive
+                          : styles.filterPillInactive,
+                      ]}
+                    >
+                      <Text
+                        style={[
+                          styles.pillLabel,
+                          isActive
+                            ? styles.pillLabelActive
+                            : styles.pillLabelInactive,
+                        ]}
+                      >
+                        {area.name}{" "}
+                        <Text
+                          style={
+                            isActive
+                              ? styles.pillCountActive
+                              : styles.pillCountInactive
+                          }
+                        >
+                          {area.count}
+                        </Text>
+                      </Text>
+                    </Pressable>
+                  );
+                })}
+              </ScrollView>
+            )}
 
             {/* SEARCH */}
             <View style={styles.searchBar}>
@@ -282,9 +350,11 @@ export default function StockistsScreen() {
               <Text style={styles.emptyText}>
                 {search.trim().length > 0
                   ? "Try using a different search term."
-                  : isSuperAdmin
-                    ? "Add your first stockist to start placing orders."
-                    : "No stockists have been assigned to your areas yet."}
+                  : selectedArea !== "ALL"
+                    ? "No stockists in this area."
+                    : isSuperAdmin
+                      ? "Add your first stockist to start placing orders."
+                      : "No stockists have been assigned to your areas yet."}
               </Text>
 
               {isSuperAdmin && (
@@ -303,24 +373,6 @@ export default function StockistsScreen() {
             </View>
           )
         }
-        ListFooterComponent={
-          !isTablet && isSuperAdmin ? (
-            <Pressable
-              style={({ pressed }) => [
-                styles.addButton,
-                pressed && styles.buttonPressed,
-              ]}
-              onPress={() => router.push("/stockist/add")}
-            >
-              <MaterialCommunityIcons
-                name="store-plus-outline"
-                size={20}
-                color="#FFFFFF"
-              />
-              <Text style={styles.addButtonText}>Add New Stockist</Text>
-            </Pressable>
-          ) : null
-        }
       />
     </SafeAreaView>
   );
@@ -333,7 +385,7 @@ const styles = StyleSheet.create({
   },
   scrollContent: {
     flexGrow: 1,
-    paddingTop: 16,
+    paddingTop: 12,
     paddingBottom: 30,
   },
   container: {
@@ -343,13 +395,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 16,
+    marginBottom: 14,
   },
   headerText: {
     flex: 1,
   },
   title: {
-    fontSize: 24,
+    fontSize: 18,
     fontStyle: "italic",
     fontWeight: "normal",
     color: "#000000",
@@ -361,32 +413,55 @@ const styles = StyleSheet.create({
     color: colors.textSecondary,
     fontWeight: "400",
   },
-  addButtonTablet: {
-    backgroundColor: colors.primary,
-    borderRadius: 12,
-    paddingHorizontal: 16,
-    paddingVertical: 10,
-    flexDirection: "row",
-    alignItems: "center",
-    gap: 8,
-  },
-  addButton: {
-    marginTop: 20,
-    backgroundColor: colors.primary,
-    borderRadius: 14,
-    minHeight: 50,
-    flexDirection: "row",
+  addIconButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 20,
     alignItems: "center",
     justifyContent: "center",
-    gap: 8,
-  },
-  addButtonText: {
-    color: "#FFFFFF",
-    fontSize: 14,
-    fontWeight: "500",
   },
   buttonPressed: {
     opacity: 0.85,
+    backgroundColor: "#edededff"
+  },
+  filterPills: {
+    flexDirection: "row",
+    gap: 8,
+    paddingRight: 14,
+    paddingBottom: 12,
+  },
+  pillScroll: {
+    flexGrow: 0,
+  },
+  filterPill: {
+    paddingHorizontal: 14,
+    paddingVertical: 6,
+    borderRadius: 16,
+  },
+  filterPillActive: {
+    backgroundColor: colors.primary,
+  },
+  filterPillInactive: {
+    backgroundColor: "#F3F4F6",
+  },
+  pillLabel: {
+    fontSize: 13,
+  },
+  pillLabelActive: {
+    color: "#FFFFFF",
+    fontWeight: "500",
+  },
+  pillLabelInactive: {
+    color: "#9CA3AF",
+    fontWeight: "400",
+  },
+  pillCountActive: {
+    color: "#FFFFFF",
+    fontWeight: "500",
+  },
+  pillCountInactive: {
+    color: "#6B7280",
+    fontWeight: "500",
   },
   searchBar: {
     flexDirection: "row",
@@ -395,8 +470,8 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     height: 44,
     paddingHorizontal: 14,
-    marginTop: 14,
-    marginBottom: 16,
+    marginTop: 0,
+    marginBottom: 12,
   },
   searchInput: {
     flex: 1,

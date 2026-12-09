@@ -15,9 +15,12 @@ import { SafeAreaView } from "react-native-safe-area-context";
 
 import { OrderReviewSheet } from "../../components/OrderReviewSheet";
 import { OrderDocumentsModal } from "../../components/OrderDocumentsModal";
+import { OrderFulfillmentPie } from "../../components/OrderFulfillmentPie";
+import { OrderCardSkeleton } from "../../components/Skeleton";
 import { TopBar } from "../../components/TopBar";
 import { useAuth } from "../../context/AuthContext";
 import { useRequests } from "../../context/RequestContext";
+import { useResponsive } from "../../hooks/useResponsive";
 import { Order } from "../../types/order";
 
 type StatusFilter = "ALL" | "PENDING" | "APPROVED" | "REJECTED";
@@ -25,6 +28,7 @@ type StatusFilter = "ALL" | "PENDING" | "APPROVED" | "REJECTED";
 export default function OrdersScreen() {
   const { isSuperAdmin } = useAuth();
   const { requests, orders, isLoading, refreshOrders } = useRequests();
+  const { gutter, contentMaxWidth } = useResponsive();
 
   const [activeFilter, setActiveFilter] = useState<StatusFilter>("ALL");
   const [search, setSearch] = useState("");
@@ -42,7 +46,7 @@ export default function OrdersScreen() {
 
   const onRefresh = useCallback(async () => {
     setIsRefreshing(true);
-    await refreshOrders().catch(() => { });
+    await refreshOrders(undefined, { force: true }).catch(() => { });
     setIsRefreshing(false);
   }, [refreshOrders]);
 
@@ -161,6 +165,12 @@ export default function OrdersScreen() {
               <MaterialCommunityIcons name="currency-inr" size={14} color="#9CA3AF" />
               <Text style={styles.metaText}>Rs. {grandTotal}</Text>
             </View>
+
+            {item.fulfillment?.isPartial && (
+              <View style={styles.metaPie} pointerEvents="none">
+                <OrderFulfillmentPie fulfillment={item.fulfillment} size={32} />
+              </View>
+            )}
           </View>
         </Pressable>
 
@@ -173,19 +183,19 @@ export default function OrdersScreen() {
           onPress={() => setDocumentsOrder({ id: item.id, orderNo: item.orderNo })}
           accessibilityLabel="Attached documents"
         >
-          <MaterialCommunityIcons name="paperclip" size={22} color="#111827" />
+          <MaterialCommunityIcons name="paperclip" size={22} color="#5e85d9ff" />
         </Pressable>
 
         {/* Right Action Button 2: Remarks / Chat (Light Yellow) */}
         <Pressable
           style={({ pressed }) => [
-            styles.actionBtnYellow,
-            pressed ? styles.actionBtnYellowPressed : styles.actionBtnYellowNormal,
+            styles.actionBtnGreen,
+            pressed ? styles.actionBtnGreenPressed : styles.actionBtnGreenNormal,
           ]}
           onPress={() => setReviewOrder({ id: item.id, orderNo: item.orderNo })}
           accessibilityLabel="Comments and timeline"
         >
-          <MaterialCommunityIcons name="message-text-outline" size={22} color="#111827" />
+          <MaterialCommunityIcons name="message-text-outline" size={22} color="#808080ff" />
         </Pressable>
       </View>
     );
@@ -196,7 +206,15 @@ export default function OrdersScreen() {
       <TopBar />
 
       {/* Header Section: "Orders" Title + Status Pills */}
-      <View style={styles.headerSection}>
+      <View
+        style={[
+          styles.headerSection,
+          { paddingHorizontal: gutter },
+          contentMaxWidth
+            ? { width: "100%", maxWidth: contentMaxWidth, alignSelf: "center" }
+            : undefined,
+        ]}
+      >
         <View style={styles.titleAndPillsGrid}>
           {/* Top Line: Title "Orders" on left, "rejected" and "pending" on right */}
           <View style={styles.headerTopLine}>
@@ -327,13 +345,19 @@ export default function OrdersScreen() {
         renderItem={renderOrderCard}
         contentContainerStyle={[
           styles.listContent,
-          { paddingBottom: isSuperAdmin ? 24 : 104 },
+          { paddingHorizontal: gutter, paddingBottom: isSuperAdmin ? 24 : 104 },
         ]}
         refreshControl={
           <RefreshControl refreshing={isRefreshing} onRefresh={onRefresh} colors={["#2563EB"]} />
         }
         ListEmptyComponent={
-          !isLoading ? (
+          isLoading ? (
+            <View style={styles.skeletonList}>
+              {Array.from({ length: 5 }).map((_, index) => (
+                <OrderCardSkeleton key={index} />
+              ))}
+            </View>
+          ) : (
             <View style={styles.emptyContainer}>
               <MaterialCommunityIcons name="clipboard-text-outline" size={44} color="#9CA3AF" />
               <Text style={styles.emptyTitle}>No orders found</Text>
@@ -341,7 +365,7 @@ export default function OrdersScreen() {
                 {search ? "Try searching with a different term." : "No orders match this status."}
               </Text>
             </View>
-          ) : null
+          )
         }
       />
 
@@ -398,19 +422,19 @@ const styles = StyleSheet.create({
     backgroundColor: "#FFFFFF",
   },
   headerSection: {
-    paddingHorizontal: 20,
-    paddingTop: 2,
+    paddingTop: 12,
   },
   titleAndPillsGrid: {
-    gap: 8,
+    gap: 0,
   },
   headerTopLine: {
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
+    marginBottom: 14,
   },
   screenTitle: {
-    fontSize: 24,
+    fontSize: 18,
     fontStyle: "italic",
     fontWeight: "normal",
     color: "#000000",
@@ -425,6 +449,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 8,
+    marginBottom: 12,
   },
   filterPill: {
     paddingHorizontal: 14,
@@ -472,8 +497,8 @@ const styles = StyleSheet.create({
     borderRadius: 24,
     height: 44,
     paddingHorizontal: 14,
-    marginTop: 16,
-    marginBottom: 10,
+    marginTop: 0,
+    marginBottom: 12,
   },
   searchInput: {
     flex: 1,
@@ -487,7 +512,6 @@ const styles = StyleSheet.create({
     zIndex: 1,
   },
   listContent: {
-    paddingHorizontal: 20,
     paddingTop: 6,
     paddingBottom: 104,
   },
@@ -548,17 +572,22 @@ const styles = StyleSheet.create({
     fontWeight: "400",
     color: "#9CA3AF",
   },
+  metaPie: {
+    marginLeft: "auto",
+  },
   actionBtnBlue: {
     width: 52,
-    backgroundColor: "#DCEBFE",
+    backgroundColor: "#F8F9FA",
     justifyContent: "center",
     alignItems: "center",
   },
   actionBtnBlueNormal: {
-    borderTopWidth: 2.5,
-    borderTopColor: "#eef5ffff",
-    borderBottomWidth: 2.5,
+    borderBottomWidth: 1.5,
     borderBottomColor: "#b2d6ffff",
+    borderRightWidth: 0.2,
+    borderRightColor: "#e1e1e1ff",
+    borderLeftWidth: 0.2,
+    borderLeftColor: "#e1e1e1ff",
   },
   actionBtnBluePressed: {
     borderTopWidth: 1.5,
@@ -571,30 +600,30 @@ const styles = StyleSheet.create({
     borderBottomColor: "transparent",
     backgroundColor: "#d4e2f5ff"
   },
-  actionBtnYellow: {
+  actionBtnGreen: {
     width: 52,
-    backgroundColor: "#FEF3C7",
+    backgroundColor: "#F8F9FA",
     justifyContent: "center",
     alignItems: "center",
     borderTopRightRadius: 18,
     borderBottomRightRadius: 18,
   },
-  actionBtnYellowNormal: {
-    borderBottomWidth: 2.5,
-    borderBottomColor: "#ffdf75ff",
-    borderTopWidth: 2.5,
-    borderTopColor: "#fffbeeff",
+  actionBtnGreenNormal: {
+    borderBottomWidth: 1.5,
+    borderBottomColor: "#25d3655e",
+    borderRightWidth: 0.1,
+    borderRightColor: "#25d3655e",
   },
-  actionBtnYellowPressed: {
+  actionBtnGreenPressed: {
     borderTopWidth: 1.5,
-    borderTopColor: "#eee3b9ff",
+    borderTopColor: "#25d3655e",
     borderLeftWidth: 1.5,
-    borderLeftColor: "#eee3b9ff",
+    borderLeftColor: "#25d3655e",
     borderRightWidth: 1.5,
-    borderRightColor: "#eee3b9ff",
+    borderRightColor: "#25d3655e",
     borderBottomWidth: 0,
     borderBottomColor: "transparent",
-    backgroundColor: "#f7ecc1ff",
+    backgroundColor: "#25d36536",
   },
   floatingBottomContainer: {
     position: "absolute",
@@ -619,6 +648,9 @@ const styles = StyleSheet.create({
     fontSize: 18,
     fontWeight: "500",
     color: "#000000",
+  },
+  skeletonList: {
+    paddingTop: 6,
   },
   emptyContainer: {
     alignItems: "center",
