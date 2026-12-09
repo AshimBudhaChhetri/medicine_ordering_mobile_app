@@ -2,6 +2,8 @@ export type OrderStatus = "pending" | "approved" | "rejected";
 
 export type OrderType = "DEALER_ORDER" | "STOCKIST_TRANSFER";
 
+export type OrderItemStatus = "PARTIAL" | "FULFILLED";
+
 export interface OrderItemInput {
   productName: string;
   quantity: number;
@@ -24,7 +26,10 @@ export interface OrderItem {
   productName: string;
   productId: string | null;
   productType: string | null;
+  productImage?: string | null;
   quantity: number;
+  status?: OrderItemStatus;
+  allocatedQuantity?: number;
   bonus: number;
   rate: number;
   amount: number;
@@ -38,6 +43,23 @@ export interface OrderCreator {
   image: string | null;
 }
 
+/**
+ * Order-level roll-up of per-line allocation, computed by the backend so both
+ * clients can render a fulfillment indicator without re-summing the items.
+ * Quantities exclude bonus, matching `totalQuantity`.
+ */
+export interface OrderFulfillment {
+  requestedQuantity: number;
+  allocatedQuantity: number;
+  remainingQuantity: number;
+  fulfilledItemCount: number;
+  partialItemCount: number;
+  /** True when at least one line is only partially allocated. */
+  isPartial: boolean;
+  /** Allocated share of requested quantity, 0–100, rounded. */
+  percentFulfilled: number;
+}
+
 export interface Order {
   id: string;
   orderNo: string;
@@ -46,13 +68,22 @@ export interface Order {
     id: string;
     name: string;
     location: string;
+    area?: {
+      id: string;
+      name: string;
+    };
   };
   toStockist: {
     id: string;
     name: string;
     location: string;
+    area?: {
+      id: string;
+      name: string;
+    };
   } | null;
   items: OrderItem[];
+  fulfillment?: OrderFulfillment;
   grandTotal: number;
   itemCount: number;
   totalQuantity: number;

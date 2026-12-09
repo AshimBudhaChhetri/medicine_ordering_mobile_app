@@ -1,3 +1,4 @@
+import { useQueryClient } from "@tanstack/react-query";
 import {
   createContext,
   ReactNode,
@@ -62,6 +63,8 @@ export function AuthProvider({
     null
   );
 
+  const queryClient = useQueryClient();
+
   const [
     isLoading,
     setIsLoading,
@@ -81,6 +84,7 @@ export function AuthProvider({
 
     if (!token) {
       setUser(null);
+      queryClient.clear();
       setIsLoading(false);
 
       return;
@@ -100,6 +104,7 @@ export function AuthProvider({
       await clearSessionToken();
 
       setUser(null);
+      queryClient.clear();
     } finally {
       setIsLoading(false);
     }
@@ -155,6 +160,7 @@ export function AuthProvider({
       console.warn("authService.logout notice:", error);
     } finally {
       setUser(null);
+      queryClient.clear();
     }
   }
 

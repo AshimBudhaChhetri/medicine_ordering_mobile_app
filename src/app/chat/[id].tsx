@@ -13,7 +13,7 @@ import {
   TextInput,
   View,
 } from "react-native";
-import { SafeAreaView } from "react-native-safe-area-context";
+import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { getMediaUrl } from "../../config/api";
 import { useAuth } from "../../context/AuthContext";
@@ -119,6 +119,7 @@ const POLL_INTERVAL_MS = 4000;
 export default function ChatScreen() {
   const { id, title } = useLocalSearchParams<{ id: string; title?: string }>();
   const { user } = useAuth();
+  const insets = useSafeAreaInsets();
 
   const [messages, setMessages] = useState<ChatMessageView[]>([]);
   const [isLoading, setIsLoading] = useState(true);
@@ -290,7 +291,7 @@ export default function ChatScreen() {
         )}
 
         {/* Composer */}
-        <View style={styles.composer}>
+        <View style={[styles.composer, { paddingBottom: 10 + insets.bottom }]}>
           <TextInput
             style={styles.composerInput}
             value={draft}
@@ -442,7 +443,7 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "flex-end",
     paddingHorizontal: 16,
-    paddingVertical: 10,
+    paddingTop: 10,
     borderTopWidth: 1,
     borderTopColor: "#F3F4F6",
     backgroundColor: "#FFFFFF",

@@ -1,17 +1,21 @@
 import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import {
   createContext,
   ReactNode,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
-  useState,
 } from "react";
 
 import { orderService } from "../services/orderService";
 import {
   CreateOrderInput,
   Order,
+  OrderListResponse,
   OrderQueryParams,
   OrderStatus,
   OrderType,
@@ -45,6 +49,8 @@ export interface MedicineRequestCompatibility {
   rawOrder: Order;
 }
 
+type RefreshOptions = { force?: boolean };
+
 export type RequestContextType = {
   orders: Order[];
   /** Alias mapped to UI-friendly format for backwards compatibility */
@@ -52,9 +58,13 @@ export type RequestContextType = {
   total: number;
   isLoading: boolean;
   error: string | null;
-  refreshOrders: (params?: OrderQueryParams) => Promise<void>;
+  refreshOrders: (
+    params?: OrderQueryParams,
+    options?: RefreshOptions
+  ) => Promise<void>;
   createOrder: (input: CreateOrderInput) => Promise<Order>;
   getOrderById: (id: string) => Promise<Order | undefined>;
+  syncOrder: (order: Order) => void;
   approveOrder: (id: string) => Promise<Order>;
   rejectOrder: (id: string, reason?: string) => Promise<Order>;
   createRequest: (input: {
@@ -104,119 +114,165 @@ function mapOrderToRequest(order: Order): MedicineRequestCompatibility {
 }
 
 export function RequestProvider({ children }: { children: ReactNode }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const queryClient = useQueryClient();
+  const userId = user?.id ?? "anon";
 
-  const [orders, setOrders] = useState<Order[]>([]);
-  const [total, setTotal] = useState(0);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const fetchOrders = useCallback(async (params?: OrderQueryParams) => {
-    if (!isAuthenticated) {
-      setOrders([]);
-      setTotal(0);
-      setIsLoading(false);
-      return;
-    }
-
-    try {
-      setIsLoading(true);
-      setError(null);
-      const res = await orderService.getOrders(params);
-      setOrders(res.orders || []);
-      setTotal(res.total || 0);
-    } catch (err: any) {
-      console.warn("Failed to load orders:", err);
-      setError(err?.message || "Failed to load orders");
-    } finally {
-      setIsLoading(false);
-    }
-  }, [isAuthenticated]);
-
-  useEffect(() => {
-    if (isAuthenticated) {
-      fetchOrders();
-    } else {
-      setOrders([]);
-      setTotal(0);
-      setIsLoading(false);
-    }
-  }, [isAuthenticated, fetchOrders]);
-
-  const createOrder = async (input: CreateOrderInput): Promise<Order> => {
-    const newOrder = await orderService.createOrder(input);
-    setOrders((prev) => [newOrder, ...prev]);
-    setTotal((prev) => prev + 1);
-    return newOrder;
-  };
-
-  const getOrderById = async (id: string): Promise<Order | undefined> => {
-    const existing = orders.find((o) => o.id === id);
-    if (existing) {
-      return existing;
-    }
-    try {
-      const fetched = await orderService.getOrder(id);
-      return fetched;
-    } catch {
-      return undefined;
-    }
-  };
-
-  const approveOrder = async (id: string): Promise<Order> => {
-    const updated = await orderService.approveOrder(id);
-    setOrders((prev) => prev.map((o) => (o.id === id ? updated : o)));
-    return updated;
-  };
-
-  const rejectOrder = async (id: string, reason?: string): Promise<Order> => {
-    const updated = await orderService.rejectOrder(id, reason);
-    setOrders((prev) => prev.map((o) => (o.id === id ? updated : o)));
-    return updated;
-  };
-
-  const createRequest = async (input: {
-    stockistId: string;
-    stockistName?: string;
-    items: {
-      medicineId?: string;
-      medicineName: string;
-      quantity: number;
-      bonus?: number;
-      unitPrice: number;
-      subtotal?: number;
-    }[];
-    note?: string;
-  }): Promise<Order> => {
-    const payload: CreateOrderInput = {
-      stockistId: input.stockistId,
-      items: input.items.map((item) => ({
-        productName: item.medicineName,
-        quantity: item.quantity,
-        bonus: item.bonus ?? 0,
-        rate: item.unitPrice,
-        productId: item.medicineId,
-      })),
-    };
-    return createOrder(payload);
-  };
-
-  const requests = useMemo(
-    () => orders.map(mapOrderToRequest),
-    [orders]
+  const ordersKey = useMemo(() => ["orders", userId] as const, [userId]);
+  const detailKey = useCallback(
+    (id: string) => ["order", userId, id] as const,
+    [userId]
   );
+
+  const ordersQuery = useQuery({
+    queryKey: ordersKey,
+    queryFn: () => orderService.getOrders(),
+    enabled: isAuthenticated,
+  });
+
+  const syncOrder = useCallback(
+    (updated: Order) => {
+      queryClient.setQueryData<OrderListResponse>(ordersKey, (prev) => {
+        const base = prev ?? { orders: [], total: 0 };
+        const exists = base.orders.some((order) => order.id === updated.id);
+        return {
+          orders: exists
+            ? base.orders.map((order) =>
+                order.id === updated.id ? updated : order
+              )
+            : [updated, ...base.orders],
+          total: exists ? base.total : base.total + 1,
+        };
+      });
+    },
+    [queryClient, ordersKey]
+  );
+
+  const refreshOrders = useCallback(
+    async (_params?: OrderQueryParams, options?: RefreshOptions) => {
+      if (!isAuthenticated) return;
+      if (ordersQuery.isFetching) return;
+      if (!options?.force && !ordersQuery.isStale) return;
+      await queryClient.refetchQueries({ queryKey: ordersKey });
+    },
+    [
+      isAuthenticated,
+      ordersQuery.isFetching,
+      ordersQuery.isStale,
+      queryClient,
+      ordersKey,
+    ]
+  );
+
+  const createOrderMutation = useMutation({
+    mutationFn: (input: CreateOrderInput) => orderService.createOrder(input),
+    onSuccess: (newOrder) => {
+      queryClient.setQueryData<OrderListResponse>(ordersKey, (prev) => {
+        const base = prev ?? { orders: [], total: 0 };
+        return {
+          orders: [
+            newOrder,
+            ...base.orders.filter((order) => order.id !== newOrder.id),
+          ],
+          total: base.total + 1,
+        };
+      });
+      queryClient.invalidateQueries({ queryKey: ordersKey });
+    },
+  });
+
+  const approveOrderMutation = useMutation({
+    mutationFn: (id: string) => orderService.approveOrder(id),
+    onSuccess: (updated) => syncOrder(updated),
+  });
+
+  const rejectOrderMutation = useMutation({
+    mutationFn: ({ id, reason }: { id: string; reason?: string }) =>
+      orderService.rejectOrder(id, reason),
+    onSuccess: (updated) => syncOrder(updated),
+  });
+
+  const createOrder = useCallback(
+    (input: CreateOrderInput) => createOrderMutation.mutateAsync(input),
+    [createOrderMutation]
+  );
+
+  const approveOrder = useCallback(
+    (id: string) => approveOrderMutation.mutateAsync(id),
+    [approveOrderMutation]
+  );
+
+  const rejectOrder = useCallback(
+    (id: string, reason?: string) =>
+      rejectOrderMutation.mutateAsync({ id, reason }),
+    [rejectOrderMutation]
+  );
+
+  const getOrderById = useCallback(
+    async (id: string): Promise<Order | undefined> => {
+      try {
+        const fetched = await queryClient.fetchQuery({
+          queryKey: detailKey(id),
+          queryFn: () => orderService.getOrder(id),
+        });
+        syncOrder(fetched);
+        return fetched;
+      } catch {
+        return (
+          queryClient.getQueryData<Order>(detailKey(id)) ??
+          queryClient
+            .getQueryData<OrderListResponse>(ordersKey)
+            ?.orders.find((order) => order.id === id)
+        );
+      }
+    },
+    [queryClient, detailKey, syncOrder, ordersKey]
+  );
+
+  const createRequest = useCallback(
+    async (input: {
+      stockistId: string;
+      stockistName?: string;
+      items: {
+        medicineId?: string;
+        medicineName: string;
+        quantity: number;
+        bonus?: number;
+        unitPrice: number;
+        subtotal?: number;
+      }[];
+      note?: string;
+    }): Promise<Order> => {
+      const payload: CreateOrderInput = {
+        stockistId: input.stockistId,
+        items: input.items.map((item) => ({
+          productName: item.medicineName,
+          quantity: item.quantity,
+          bonus: item.bonus ?? 0,
+          rate: item.unitPrice,
+          productId: item.medicineId,
+        })),
+      };
+      return createOrder(payload);
+    },
+    [createOrder]
+  );
+
+  const orders = isAuthenticated ? ordersQuery.data?.orders ?? [] : [];
+  const requests = useMemo(() => orders.map(mapOrderToRequest), [orders]);
 
   return (
     <RequestContext.Provider
       value={{
         orders,
         requests,
-        total,
-        isLoading,
-        error,
-        refreshOrders: fetchOrders,
+        total: isAuthenticated ? ordersQuery.data?.total ?? 0 : 0,
+        isLoading: isAuthenticated && ordersQuery.isPending,
+        error: ordersQuery.error?.message ?? null,
+        refreshOrders,
         createOrder,
         getOrderById,
+        syncOrder,
         approveOrder,
         rejectOrder,
         createRequest,

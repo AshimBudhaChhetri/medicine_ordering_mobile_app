@@ -1,45 +1,29 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Image } from "expo-image";
 import { Tabs } from "expo-router";
+import type { BottomTabBarButtonProps } from "expo-router/js-tabs";
 import { Pressable, StyleSheet, Text, View } from "react-native";
 import { useSafeAreaInsets } from "react-native-safe-area-context";
 
 import { getMediaUrl } from "../../config/api";
 import { useAuth } from "../../context/AuthContext";
 
-interface TabBarButtonProps {
+function TabIcon({
+  icon,
+  focused,
+}: {
   icon: keyof typeof MaterialCommunityIcons.glyphMap;
-  accessibilityLabel: string;
-  props: any;
-}
-
-function TabBarButton({ icon, accessibilityLabel, props }: TabBarButtonProps) {
-  const selected = Boolean(props.accessibilityState?.selected);
-
+  focused: boolean;
+}) {
   return (
-    <Pressable
-      onPress={props.onPress}
-      onLongPress={props.onLongPress}
-      accessibilityRole="button"
-      accessibilityState={props.accessibilityState}
-      accessibilityLabel={accessibilityLabel}
-      android_ripple={null}
-      style={styles.tabItemPressable}
-    >
-      <View style={[styles.iconContainer, selected && styles.iconContainerActive]}>
-        <MaterialCommunityIcons
-          name={icon}
-          size={26}
-          color="#000000"
-        />
-      </View>
-    </Pressable>
+    <View style={[styles.iconContainer, focused && styles.iconContainerActive]}>
+      <MaterialCommunityIcons name={icon} size={26} color="#000000" />
+    </View>
   );
 }
 
-function ProfileTabButton({ props }: { props: any }) {
+function ProfileIcon({ focused }: { focused: boolean }) {
   const { user } = useAuth();
-  const selected = Boolean(props.accessibilityState?.selected);
   const avatarUrl = getMediaUrl(user?.image);
 
   const initials = (user?.name || "MR")
@@ -50,33 +34,52 @@ function ProfileTabButton({ props }: { props: any }) {
     .toUpperCase();
 
   return (
-    <Pressable
-      onPress={props.onPress}
-      onLongPress={props.onLongPress}
-      accessibilityRole="button"
-      accessibilityState={props.accessibilityState}
-      accessibilityLabel="Profile"
-      android_ripple={null}
-      style={styles.tabItemPressable}
+    <View
+      style={[
+        styles.profileAvatarRing,
+        focused && styles.profileAvatarRingActive,
+      ]}
     >
-      <View
-        style={[
-          styles.profileAvatarRing,
-          selected && styles.profileAvatarRingActive,
-        ]}
-      >
-        {avatarUrl ? (
-          <Image
-            source={{ uri: avatarUrl }}
-            style={styles.profileAvatarImage}
-            contentFit="cover"
-          />
-        ) : (
-          <View style={styles.profileAvatarPlaceholder}>
-            <Text style={styles.profileAvatarInitials}>{initials}</Text>
-          </View>
-        )}
-      </View>
+      {avatarUrl ? (
+        <Image
+          source={{ uri: avatarUrl }}
+          style={styles.profileAvatarImage}
+          contentFit="cover"
+        />
+      ) : (
+        <View style={styles.profileAvatarPlaceholder}>
+          <Text style={styles.profileAvatarInitials}>{initials}</Text>
+        </View>
+      )}
+    </View>
+  );
+}
+
+function NoRippleTabButton(props: BottomTabBarButtonProps) {
+  const {
+    children,
+    style,
+    onPress,
+    onLongPress,
+    accessibilityLabel,
+    accessibilityState,
+    testID,
+  } = props;
+
+  return (
+    <Pressable
+      accessibilityRole="button"
+      accessibilityLabel={accessibilityLabel ?? props["aria-label"]}
+      accessibilityState={
+        accessibilityState ?? { selected: props["aria-selected"] }
+      }
+      testID={testID}
+      onPress={onPress}
+      onLongPress={onLongPress}
+      android_ripple={undefined}
+      style={style}
+    >
+      {children}
     </Pressable>
   );
 }
@@ -95,7 +98,11 @@ export default function TabLayout() {
             styles.tabBar,
             { height: 64 + insets.bottom, paddingBottom: insets.bottom || 8 },
           ],
+          tabBarItemStyle: { alignItems: "center", justifyContent: "center" },
+          tabBarIconStyle: { width: 48, height: 48 },
           tabBarHideOnKeyboard: true,
+          tabBarButton: NoRippleTabButton,
+          lazy: false,
         }}
       >
         {/* 1. ORDERS */}
@@ -103,12 +110,8 @@ export default function TabLayout() {
           name="orders"
           options={{
             title: "Orders",
-            tabBarButton: (props) => (
-              <TabBarButton
-                icon="history"
-                accessibilityLabel="Orders"
-                props={props}
-              />
+            tabBarIcon: ({ focused }) => (
+              <TabIcon icon="history" focused={focused} />
             ),
           }}
         />
@@ -118,12 +121,8 @@ export default function TabLayout() {
           name="stockists"
           options={{
             title: "Stockists",
-            tabBarButton: (props) => (
-              <TabBarButton
-                icon="package-variant-closed"
-                accessibilityLabel="Stockists"
-                props={props}
-              />
+            tabBarIcon: ({ focused }) => (
+              <TabIcon icon="package-variant-closed" focused={focused} />
             ),
           }}
         />
@@ -133,12 +132,8 @@ export default function TabLayout() {
           name="products"
           options={{
             title: "Products",
-            tabBarButton: (props) => (
-              <TabBarButton
-                icon="pill"
-                accessibilityLabel="Products"
-                props={props}
-              />
+            tabBarIcon: ({ focused }) => (
+              <TabIcon icon="pill" focused={focused} />
             ),
           }}
         />
@@ -148,12 +143,8 @@ export default function TabLayout() {
           name="messaging"
           options={{
             title: "Messaging",
-            tabBarButton: (props) => (
-              <TabBarButton
-                icon="chat-outline"
-                accessibilityLabel="Messaging"
-                props={props}
-              />
+            tabBarIcon: ({ focused }) => (
+              <TabIcon icon="chat-outline" focused={focused} />
             ),
           }}
         />
@@ -163,7 +154,7 @@ export default function TabLayout() {
           name="profile"
           options={{
             title: "Profile",
-            tabBarButton: (props) => <ProfileTabButton props={props} />,
+            tabBarIcon: ({ focused }) => <ProfileIcon focused={focused} />,
           }}
         />
 
@@ -212,11 +203,6 @@ const styles = StyleSheet.create({
     paddingTop: 8,
     elevation: 0,
     shadowOpacity: 0,
-  },
-  tabItemPressable: {
-    flex: 1,
-    alignItems: "center",
-    justifyContent: "center",
   },
   iconContainer: {
     width: 48,

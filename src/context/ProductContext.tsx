@@ -1,10 +1,14 @@
 import {
+  useMutation,
+  useQuery,
+  useQueryClient,
+} from "@tanstack/react-query";
+import {
   createContext,
   ReactNode,
   useCallback,
   useContext,
-  useEffect,
-  useState,
+  useMemo,
 } from "react";
 
 import { productService } from "../services/productService";
@@ -16,74 +20,90 @@ import {
 } from "../types/product";
 import { useAuth } from "./AuthContext";
 
+export type RefreshOptions = { force?: boolean };
+
 export type ProductContextType = {
   products: Product[];
   catalogOptions: CatalogOptions | null;
   isLoading: boolean;
   error: string | null;
-  refreshProducts: (params?: ProductQueryParams) => Promise<void>;
+  refreshProducts: (
+    params?: ProductQueryParams,
+    options?: RefreshOptions
+  ) => Promise<void>;
   addProduct: (input: CreateProductInput) => Promise<Product>;
 };
 
 const ProductContext = createContext<ProductContextType | undefined>(undefined);
 
 export function ProductProvider({ children }: { children: ReactNode }) {
-  const { isAuthenticated } = useAuth();
+  const { isAuthenticated, user } = useAuth();
+  const queryClient = useQueryClient();
+  const userId = user?.id ?? "anon";
 
-  const [products, setProducts] = useState<Product[]>([]);
-  const [catalogOptions, setCatalogOptions] = useState<CatalogOptions | null>(null);
-  const [isLoading, setIsLoading] = useState(true);
-  const [error, setError] = useState<string | null>(null);
-
-  const refreshProducts = useCallback(
-    async (params?: ProductQueryParams) => {
-      if (!isAuthenticated) {
-        setProducts([]);
-        setIsLoading(false);
-        return;
-      }
-
-      try {
-        setIsLoading(true);
-        setError(null);
-        const [items, options] = await Promise.all([
-          productService.getProducts(params),
-          productService.getCatalogOptions().catch(() => ({ units: [], types: [] })),
-        ]);
-        setProducts(items || []);
-        setCatalogOptions(options);
-      } catch (err: any) {
-        console.warn("Failed to load products:", err);
-        setError(err?.message || "Failed to load catalogue");
-      } finally {
-        setIsLoading(false);
-      }
-    },
-    [isAuthenticated]
+  const productsKey = useMemo(() => ["products", userId] as const, [userId]);
+  const optionsKey = useMemo(
+    () => ["catalog-options", userId] as const,
+    [userId]
   );
 
-  useEffect(() => {
-    if (isAuthenticated) {
-      refreshProducts();
-    } else {
-      setProducts([]);
-      setIsLoading(false);
-    }
-  }, [isAuthenticated, refreshProducts]);
+  const productsQuery = useQuery({
+    queryKey: productsKey,
+    queryFn: () => productService.getProducts(),
+    enabled: isAuthenticated,
+  });
 
-  const addProduct = async (input: CreateProductInput): Promise<Product> => {
-    const created = await productService.createProduct(input);
-    setProducts((prev) => [created, ...prev]);
-    return created;
-  };
+  const optionsQuery = useQuery({
+    queryKey: optionsKey,
+    queryFn: () =>
+      productService
+        .getCatalogOptions()
+        .catch(() => ({ units: [], types: [] })),
+    enabled: isAuthenticated,
+    staleTime: 5 * 60_000,
+  });
+
+  const refreshProducts = useCallback(
+    async (_params?: ProductQueryParams, options?: RefreshOptions) => {
+      if (!isAuthenticated) return;
+      if (productsQuery.isFetching) return;
+      if (!options?.force && !productsQuery.isStale) return;
+      await queryClient.refetchQueries({ queryKey: productsKey });
+    },
+    [
+      isAuthenticated,
+      productsQuery.isFetching,
+      productsQuery.isStale,
+      queryClient,
+      productsKey,
+    ]
+  );
+
+  const addProductMutation = useMutation({
+    mutationFn: (input: CreateProductInput) =>
+      productService.createProduct(input),
+    onSuccess: (created) => {
+      queryClient.setQueryData<Product[]>(productsKey, (prev) =>
+        prev
+          ? [created, ...prev.filter((item) => item.id !== created.id)]
+          : [created]
+      );
+      queryClient.invalidateQueries({ queryKey: productsKey });
+    },
+  });
+
+  const addProduct = useCallback(
+    (input: CreateProductInput) => addProductMutation.mutateAsync(input),
+    [addProductMutation]
+  );
 
   return (
     <ProductContext.Provider
       value={{
-        products,
-        catalogOptions,
-        isLoading,
-        error,
+        products: isAuthenticated ? productsQuery.data ?? [] : [],
+        catalogOptions: optionsQuery.data ?? null,
+        isLoading: isAuthenticated && productsQuery.isPending,
+        error: productsQuery.error?.message ?? null,
         refreshProducts,
         addProduct,
       }}

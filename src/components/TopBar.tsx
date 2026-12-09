@@ -16,7 +16,7 @@ export function TopBar() {
         accessibilityLabel="Notifications"
         hitSlop={8}
       >
-        <MaterialCommunityIcons name="bell-outline" size={26} color="#000000" />
+        <MaterialCommunityIcons name="bell-outline" size={24} color="#000000" />
       </Pressable>
     </View>
   );

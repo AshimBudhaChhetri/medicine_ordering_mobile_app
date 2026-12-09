@@ -3,6 +3,8 @@ export interface Stockist {
   name: string;
   location: string;
   isActive?: boolean;
+  areaId?: string;
+  area?: { id: string; name: string };
   createdBy: string;
   createdAt: string;
   updatedAt: string;

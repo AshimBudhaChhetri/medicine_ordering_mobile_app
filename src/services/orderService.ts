@@ -94,6 +94,23 @@ export const orderService = {
   },
 
   /**
+   * Set the allocated quantity of an order item (Superadmin only).
+   */
+  async updateItemAllocation(
+    orderId: string,
+    itemId: string,
+    allocatedQuantity: number
+  ): Promise<Order> {
+    return apiRequest<Order>(
+      API_ENDPOINTS.orders.updateItemAllocation(orderId, itemId),
+      {
+        method: "PATCH",
+        body: { allocatedQuantity },
+      }
+    );
+  },
+
+  /**
    * Fetch the comment/approval/document timeline for an order.
    */
   async getOrderTimeline(id: string): Promise<OrderTimelineItem[]> {
