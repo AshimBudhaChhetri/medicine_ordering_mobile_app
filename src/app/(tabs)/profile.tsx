@@ -1,11 +1,13 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import * as DocumentPicker from "expo-document-picker";
+import { File } from "expo-file-system";
 import { Image } from "expo-image";
 import { router } from "expo-router";
 import { useState } from "react";
 import {
   ActivityIndicator,
   Alert,
+  Platform,
   Pressable,
   ScrollView,
   StyleSheet,
@@ -53,12 +55,16 @@ export default function ProfileScreen() {
       const asset = result.assets[0];
       setUploading(true);
 
+      const name = asset.name || `avatar.${(asset.mimeType?.split("/")[1] || "jpg").replace("jpeg", "jpg")}`;
       const formData = new FormData();
-      formData.append("image", {
-        uri: asset.uri,
-        name: asset.name ?? "avatar.jpg",
-        type: asset.mimeType ?? "image/jpeg",
-      } as any);
+
+      if (Platform.OS === "web") {
+        const res = await fetch(asset.uri);
+        const blob = await res.blob();
+        formData.append("file", blob, name);
+      } else {
+        formData.append("file", new File(asset.uri) as any, name);
+      }
 
       await authService.updateAvatar(formData);
       await refreshSession();
@@ -137,17 +143,17 @@ export default function ProfileScreen() {
 
         {/* Info Card */}
         <View style={styles.card}>
-          <InfoRow icon="account-outline" label="Full Name" value={user?.name ?? "—"} />
-          <View style={styles.divider} />
-          <InfoRow icon="email-outline" label="Email" value={user?.email ?? "—"} />
+          {/* <InfoRow icon="account-outline" label="Full Name" value={user?.name ?? "—"} /> */}
+          {/* <View style={styles.divider} /> */}
+          {/* <InfoRow icon="email-outline" label="Email" value={user?.email ?? "—"} /> */}
           {user?.phoneNumber ? (
             <>
-              <View style={styles.divider} />
+              {/* <View style={styles.divider} /> */}
               <InfoRow icon="phone-outline" label="Phone" value={user.phoneNumber} />
             </>
           ) : null}
-          <View style={styles.divider} />
-          <InfoRow icon="badge-account-outline" label="Role" value={roleText} />
+          {/* <View style={styles.divider} /> */}
+          {/* <InfoRow icon="badge-account-outline" label="Role" value={roleText} /> */}
         </View>
 
         {/* Admin section */}
@@ -181,7 +187,7 @@ export default function ProfileScreen() {
           <Text style={styles.logoutText}>Log Out</Text>
         </Pressable>
 
-        <Text style={styles.versionText}>MediFlow MR • v1.0.0</Text>
+        <Text style={styles.versionText}>Stocky • v1.0.0</Text>
       </ScrollView>
     </SafeAreaView>
   );
@@ -302,13 +308,11 @@ const styles = StyleSheet.create({
   userEmail: {
     marginTop: 2,
     fontSize: 12,
-    fontWeight: "300",
-    color: "#9CA3AF",
+    fontWeight: "400",
+    color: "#a3a3a3ff",
   },
   /* Card */
   card: {
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
     borderRadius: 18,
     paddingHorizontal: 14,
     marginBottom: 20,

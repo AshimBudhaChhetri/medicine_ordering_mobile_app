@@ -1,7 +1,7 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Image } from "expo-image";
 import { router, useFocusEffect } from "expo-router";
-import { useCallback, useMemo, useState } from "react";
+import { useCallback, useMemo, useState, useEffect } from "react";
 import {
   FlatList,
   Platform,
@@ -121,10 +121,10 @@ export default function ProductsScreen() {
         numColumns={isTablet ? 2 : 1}
         columnWrapperStyle={isTablet ? styles.productRow : undefined}
         renderItem={({ item: product }) => {
-          const priceNum = parseFloat(product.price) || 0;
+          const priceNum = parseFloat(product.rate) || 0;
           const isOutOfStock = product.amount <= 0;
           const isLowStock = !isOutOfStock && product.amount <= 10;
-          const imageUrl = getMediaUrl(product.imageUrl);
+          const imageUrl = getMediaUrl(product.images?.[0] ?? product.imageUrl);
 
           return (
             <View
@@ -138,7 +138,12 @@ export default function ProductsScreen() {
                   styles.itemCard,
                   pressed && { opacity: 0.88 },
                 ]}
-                onPress={() => router.push("/(tabs)/new-request")}
+                onPress={() =>
+                  router.push({
+                    pathname: "/product/[id]",
+                    params: { id: product.id },
+                  })
+                }
               >
                 {/* Image Box */}
                 <View style={styles.itemImageBox}>
@@ -171,33 +176,35 @@ export default function ProductsScreen() {
                 </View>
 
                 {/* Stock Tag on the right */}
-                <View style={styles.itemRightAction}>
-                  <View
-                    style={[
-                      styles.stockBadge,
-                      isOutOfStock
-                        ? styles.stockBadgeOut
-                        : isLowStock
-                          ? styles.stockBadgeLow
-                          : styles.stockBadgeIn,
-                    ]}
-                  >
-                    <Text
+                {isSuperAdmin && (
+                  <View style={styles.itemRightAction}>
+                    <View
                       style={[
-                        styles.stockBadgeText,
+                        styles.stockBadge,
                         isOutOfStock
-                          ? styles.stockTextOut
+                          ? styles.stockBadgeOut
                           : isLowStock
-                            ? styles.stockTextLow
-                            : styles.stockTextIn,
+                            ? styles.stockBadgeLow
+                            : styles.stockBadgeIn,
                       ]}
                     >
-                      {isOutOfStock
-                        ? "Out of stock"
-                        : `${product.amount} in stock`}
-                    </Text>
+                      <Text
+                        style={[
+                          styles.stockBadgeText,
+                          isOutOfStock
+                            ? styles.stockTextOut
+                            : isLowStock
+                              ? styles.stockTextLow
+                              : styles.stockTextIn,
+                        ]}
+                      >
+                        {isOutOfStock
+                          ? "Out of stock"
+                          : `${product.amount} in stock`}
+                      </Text>
+                    </View>
                   </View>
-                </View>
+                )}
               </Pressable>
             </View>
           );
@@ -377,14 +384,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     justifyContent: "space-between",
     alignItems: "center",
-    marginBottom: 14,
+    marginBottom: 16,
   },
   headerText: {
     flex: 1,
   },
   title: {
     fontSize: 18,
-    fontStyle: "italic",
     fontWeight: "normal",
     color: "#000000",
     letterSpacing: -0.5,
@@ -506,7 +512,7 @@ const styles = StyleSheet.create({
   },
   itemImageBox: {
     width: 68,
-    alignSelf: "stretch",
+    height: 68,
     backgroundColor: "#F3F4F6",
     justifyContent: "center",
     alignItems: "center",

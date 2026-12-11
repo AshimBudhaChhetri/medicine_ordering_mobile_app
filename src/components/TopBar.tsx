@@ -12,7 +12,7 @@ export function TopBar() {
       </View>
       <Pressable
         style={styles.bellButton}
-        onPress={() => router.push("/(tabs)/notifications")}
+        onPress={() => router.push("/notifications")}
         accessibilityLabel="Notifications"
         hitSlop={8}
       >

@@ -30,20 +30,14 @@ export const documentService = {
 
   async uploadDocument(params: UploadDocumentParams): Promise<DocumentItem> {
     const formData = new FormData();
+    const name = params.name || "document";
 
     if (Platform.OS === "web") {
       const response = await fetch(params.uri);
       const blob = await response.blob();
-      formData.append("file", blob, params.name || "document.pdf");
+      formData.append("file", blob, name);
     } else {
-      const file = new File(params.uri);
-      const filePart = {
-        name: params.name || file.name || "document.pdf",
-        type: params.mimeType || file.type || "application/octet-stream",
-        bytes: () => file.bytes(),
-        uri: params.uri,
-      };
-      formData.append("file", filePart as any);
+      formData.append("file", new File(params.uri), name);
     }
 
     if (params.orderId) {

@@ -13,18 +13,18 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { NotificationRowSkeleton } from "../../components/Skeleton";
-import { useResponsive } from "../../hooks/useResponsive";
+import { NotificationRowSkeleton } from "../components/Skeleton";
+import { useResponsive } from "../hooks/useResponsive";
 import {
   notificationRoute,
   notificationService,
   setUnreadBadgeCount,
-} from "../../services/notificationService";
-import { colors } from "../../theme/colors";
+} from "../services/notificationService";
+import { colors } from "../theme/colors";
 import type {
   NotificationItem,
   NotificationType,
-} from "../../types/notification";
+} from "../types/notification";
 
 const PAGE_SIZE = 20;
 
@@ -260,6 +260,9 @@ export default function NotificationsScreen() {
         ]}
       >
         <View style={[styles.header, { paddingHorizontal: gutter }]}>
+          <Pressable onPress={() => router.back()} style={styles.backButton} hitSlop={8} accessibilityRole="button" accessibilityLabel="Go back">
+            <MaterialCommunityIcons name="arrow-left" size={24} color={colors.text} />
+          </Pressable>
           <View style={styles.headerText}>
             <Text style={styles.title}>Notifications</Text>
             <Text style={styles.subtitle}>
@@ -355,9 +358,6 @@ export default function NotificationsScreen() {
                   />
                 </View>
                 <Text style={styles.stateTitle}>No notifications yet</Text>
-                <Text style={styles.stateText}>
-                  Order updates and approvals will appear here.
-                </Text>
               </View>
             )
           }
@@ -430,6 +430,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     gap: 12,
+  },
+  backButton: {
+    width: 40,
+    height: 40,
+    borderRadius: 12,
+    alignItems: "center",
+    justifyContent: "center",
   },
   headerText: {
     flex: 1,

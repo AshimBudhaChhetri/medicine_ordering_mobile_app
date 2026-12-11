@@ -163,20 +163,23 @@ export default function StockistsScreen() {
                   )}
                 </View>
 
+
                 {/* New Order shortcut */}
-                <Pressable
-                  style={styles.newOrderBtn}
-                  onPress={(e) => {
-                    e.stopPropagation();
-                    router.push({
-                      pathname: "/(tabs)/new-request",
-                      params: { stockistId: stockist.id },
-                    });
-                  }}
-                  hitSlop={8}
-                >
-                  <MaterialCommunityIcons name="plus" size={18} color="#7a7a7aff" />
-                </Pressable>
+                {!isSuperAdmin && (
+                  <Pressable
+                    style={styles.newOrderBtn}
+                    onPress={(e) => {
+                      e.stopPropagation();
+                      router.push({
+                        pathname: "/new-request",
+                        params: { stockistId: stockist.id },
+                      });
+                    }}
+                    hitSlop={8}
+                  >
+                    <MaterialCommunityIcons name="plus" size={18} color="#7a7a7aff" />
+                  </Pressable>
+                )}
               </Pressable>
             </View>
           );
@@ -306,14 +309,6 @@ export default function StockistsScreen() {
                 </Pressable>
               )}
             </View>
-
-            {/* LIST HEADER */}
-            <View style={styles.sectionHeader}>
-              <Text style={styles.sectionLabel}>Registered Stockists</Text>
-              <Text style={styles.sectionCount}>
-                {filteredStockists.length}
-              </Text>
-            </View>
           </View>
         }
         ListEmptyComponent={
@@ -395,14 +390,13 @@ const styles = StyleSheet.create({
     flexDirection: "row",
     alignItems: "center",
     justifyContent: "space-between",
-    marginBottom: 14,
+    marginBottom: 16,
   },
   headerText: {
     flex: 1,
   },
   title: {
     fontSize: 18,
-    fontStyle: "italic",
     fontWeight: "normal",
     color: "#000000",
     letterSpacing: -0.5,

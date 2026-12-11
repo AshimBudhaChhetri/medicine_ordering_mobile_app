@@ -241,7 +241,7 @@ export default function AccountScreen() {
                   icon="bell-outline"
                   title="Notifications"
                   subtitle="Push notifications & alert preferences"
-                  onPress={() => router.push("/(tabs)/notifications")}
+                  onPress={() => router.push("/notifications")}
                 />
               </View>
 

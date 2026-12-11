@@ -92,10 +92,10 @@ export default function AddStockistScreen() {
               styles.container,
               contentMaxWidth
                 ? {
-                    width: "100%",
-                    maxWidth: 900,
-                    alignSelf: "center",
-                  }
+                  width: "100%",
+                  maxWidth: 900,
+                  alignSelf: "center",
+                }
                 : undefined,
             ]}
           >
@@ -114,35 +114,11 @@ export default function AddStockistScreen() {
 
               <View style={styles.headerText}>
                 <Text style={styles.title}>Add New Stockist</Text>
-                <Text style={styles.subtitle}>
-                  Register a pharmacy or stockist in your territory.
-                </Text>
               </View>
-            </View>
-
-            {/* Information Banner */}
-            <View style={styles.infoBanner}>
-              <View style={styles.infoIcon}>
-                <MaterialCommunityIcons
-                  name="information-outline"
-                  size={21}
-                  color={colors.primary}
-                />
-              </View>
-
-              <Text style={styles.infoText}>
-                Stockists added here become immediately active in your territory,
-                allowing you to create medicine requests right away.
-              </Text>
             </View>
 
             {/* Form */}
             <View style={styles.formCard}>
-              <Text style={styles.sectionTitle}>Stockist Information</Text>
-              <Text style={styles.sectionDescription}>
-                Enter the business and location details below.
-              </Text>
-
               <View
                 style={[
                   styles.formGrid,
@@ -157,7 +133,7 @@ export default function AddStockistScreen() {
                   ]}
                 >
                   <Text style={styles.label}>
-                    Stockist / Pharmacy Name
+                    Stockist Name
                     <Text style={styles.required}> *</Text>
                   </Text>
 
@@ -270,14 +246,6 @@ export default function AddStockistScreen() {
               ]}
             >
               <Pressable
-                style={styles.cancelButton}
-                onPress={() => router.back()}
-                disabled={isSubmitting}
-              >
-                <Text style={styles.cancelText}>Cancel</Text>
-              </Pressable>
-
-              <Pressable
                 style={[styles.submitButton, isSubmitting && { opacity: 0.7 }]}
                 onPress={handleSubmit}
                 disabled={isSubmitting}
@@ -286,12 +254,7 @@ export default function AddStockistScreen() {
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <>
-                    <MaterialCommunityIcons
-                      name="plus"
-                      size={19}
-                      color="#FFFFFF"
-                    />
-                    <Text style={styles.submitText}>Save Stockist</Text>
+                    <Text style={styles.submitText}>Add</Text>
                   </>
                 )}
               </Pressable>
@@ -327,8 +290,6 @@ const styles = StyleSheet.create({
     width: 44,
     height: 44,
     borderRadius: 14,
-    backgroundColor: colors.card,
-    borderWidth: 1,
     borderColor: colors.border,
     alignItems: "center",
     justifyContent: "center",
@@ -375,11 +336,6 @@ const styles = StyleSheet.create({
     fontWeight: "400",
   },
   formCard: {
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
-    borderRadius: 20,
-    padding: 18,
   },
   sectionTitle: {
     fontSize: 16,
@@ -409,6 +365,7 @@ const styles = StyleSheet.create({
   },
   label: {
     marginBottom: 7,
+    marginLeft: 10,
     fontSize: 12,
     fontWeight: "500",
     color: colors.text,
@@ -422,8 +379,9 @@ const styles = StyleSheet.create({
     borderRadius: 13,
     borderWidth: 1,
     borderColor: colors.border,
-    backgroundColor: "#FAFBFD",
+    backgroundColor: "#ffffffff",
     fontSize: 14,
+    paddingLeft: 14,
     color: colors.text,
     fontWeight: "400",
   },

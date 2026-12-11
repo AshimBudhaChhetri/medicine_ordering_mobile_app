@@ -298,7 +298,7 @@ export default function StockistDetailsScreen() {
             style={styles.primaryButton}
             onPress={() =>
               router.push({
-                pathname: "/(tabs)/new-request",
+                pathname: "/new-request",
                 params: { stockistId: stockist.id },
               })
             }

@@ -28,9 +28,7 @@ export default function AddProductScreen() {
   const [name, setName] = useState("");
   const [selectedTypeId, setSelectedTypeId] = useState<string>("");
   const [selectedUnitId, setSelectedUnitId] = useState<string>("");
-  const [price, setPrice] = useState("");
-  const [mrp, setMrp] = useState("");
-  const [sales, setSales] = useState("");
+  const [rate, setRate] = useState("");
   const [amount, setAmount] = useState("100");
   const [batch, setBatch] = useState("");
   const [expiry, setExpiry] = useState("");
@@ -44,9 +42,7 @@ export default function AddProductScreen() {
     setName("");
     setSelectedTypeId("");
     setSelectedUnitId("");
-    setPrice("");
-    setMrp("");
-    setSales("");
+    setRate("");
     setAmount("100");
     setBatch("");
     setExpiry("");
@@ -55,23 +51,20 @@ export default function AddProductScreen() {
 
   const handleSubmit = async () => {
     const cleanName = name.trim();
-    const numPrice = parseFloat(price);
+    const numRate = parseFloat(rate);
 
     if (!cleanName) {
       Alert.alert("Missing Name", "Please provide a product or medicine name.");
       return;
     }
 
-    if (isNaN(numPrice) || numPrice <= 0) {
+    if (isNaN(numRate) || numRate <= 0) {
       Alert.alert(
-        "Invalid Price",
-        "Please provide a valid unit price/rate greater than zero."
+        "Invalid rate",
+        "Please provide a valid unit rate greater than zero."
       );
       return;
     }
-
-    const numMrp = mrp.trim() ? parseFloat(mrp) : undefined;
-    const numSales = sales.trim() ? parseFloat(sales) : undefined;
     const numAmount = amount.trim() ? parseInt(amount, 10) : 100;
 
     try {
@@ -80,9 +73,7 @@ export default function AddProductScreen() {
         name: cleanName,
         typeId: selectedTypeId || undefined,
         unitId: selectedUnitId || undefined,
-        price: numPrice,
-        mrp: numMrp,
-        sales: numSales,
+        rate: numRate,
         amount: isNaN(numAmount) ? 100 : numAmount,
         batch: batch.trim() || undefined,
         expiry: expiry.trim() || undefined,
@@ -149,10 +140,10 @@ export default function AddProductScreen() {
               styles.container,
               contentMaxWidth
                 ? {
-                    maxWidth: 680,
-                    width: "100%",
-                    alignSelf: "center",
-                  }
+                  maxWidth: 680,
+                  width: "100%",
+                  alignSelf: "center",
+                }
                 : undefined,
             ]}
           >
@@ -171,9 +162,6 @@ export default function AddProductScreen() {
 
               <View>
                 <Text style={styles.title}>Add New Product</Text>
-                <Text style={styles.subtitle}>
-                  Register a new medicine into the company catalogue.
-                </Text>
               </View>
             </View>
 
@@ -182,7 +170,7 @@ export default function AddProductScreen() {
               {/* Product Name */}
               <View style={styles.field}>
                 <Text style={styles.label}>
-                  Medicine / Product Name <Text style={styles.required}>*</Text>
+                  Product Name <Text style={styles.required}>*</Text>
                 </Text>
                 <TextInput
                   value={name}
@@ -268,24 +256,12 @@ export default function AddProductScreen() {
               <View style={styles.row}>
                 <View style={[styles.field, styles.flex1]}>
                   <Text style={styles.label}>
-                    Price / Rate (Rs.) <Text style={styles.required}>*</Text>
+                    Rate (Rs.) <Text style={styles.required}>*</Text>
                   </Text>
                   <TextInput
-                    value={price}
-                    onChangeText={setPrice}
+                    value={rate}
+                    onChangeText={setRate}
                     placeholder="e.g. 95.00"
-                    placeholderTextColor={colors.textMuted}
-                    keyboardType="decimal-pad"
-                    style={styles.input}
-                  />
-                </View>
-
-                <View style={[styles.field, styles.flex1]}>
-                  <Text style={styles.label}>MRP (Rs.)</Text>
-                  <TextInput
-                    value={mrp}
-                    onChangeText={setMrp}
-                    placeholder="e.g. 120.00"
                     placeholderTextColor={colors.textMuted}
                     keyboardType="decimal-pad"
                     style={styles.input}
@@ -303,18 +279,6 @@ export default function AddProductScreen() {
                     placeholder="e.g. 100"
                     placeholderTextColor={colors.textMuted}
                     keyboardType="number-pad"
-                    style={styles.input}
-                  />
-                </View>
-
-                <View style={[styles.field, styles.flex1]}>
-                  <Text style={styles.label}>Sales Rate (Rs.)</Text>
-                  <TextInput
-                    value={sales}
-                    onChangeText={setSales}
-                    placeholder="e.g. 105.00"
-                    placeholderTextColor={colors.textMuted}
-                    keyboardType="decimal-pad"
                     style={styles.input}
                   />
                 </View>
@@ -348,7 +312,7 @@ export default function AddProductScreen() {
 
               {/* Storage Remarks */}
               <View style={styles.field}>
-                <Text style={styles.label}>Storage & Remarks</Text>
+                <Text style={styles.label}>Remarks</Text>
                 <TextInput
                   value={remarks}
                   onChangeText={setRemarks}
@@ -374,12 +338,7 @@ export default function AddProductScreen() {
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
                   <>
-                    <MaterialCommunityIcons
-                      name="check"
-                      size={20}
-                      color="#FFFFFF"
-                    />
-                    <Text style={styles.submitButtonText}>Save Product</Text>
+                    <Text style={styles.submitButtonText}>Add</Text>
                   </>
                 )}
               </Pressable>
@@ -414,10 +373,6 @@ const styles = StyleSheet.create({
   backButton: {
     width: 44,
     height: 44,
-    borderRadius: 14,
-    backgroundColor: colors.card,
-    borderWidth: 1,
-    borderColor: colors.border,
     justifyContent: "center",
     alignItems: "center",
     marginRight: 12,
@@ -434,11 +389,7 @@ const styles = StyleSheet.create({
     fontWeight: "400",
   },
   formCard: {
-    backgroundColor: colors.card,
-    borderRadius: 20,
-    borderWidth: 1,
-    borderColor: colors.border,
-    padding: 20,
+
   },
   field: {
     marginBottom: 16,
@@ -455,6 +406,7 @@ const styles = StyleSheet.create({
     fontWeight: "500",
     color: colors.text,
     marginBottom: 6,
+    marginLeft: 10,
   },
   required: {
     color: colors.danger,

@@ -18,7 +18,7 @@ export function OrderFulfillmentPie({
   size?: number;
 }) {
   const percent = Math.min(100, Math.max(0, Math.round(fulfillment.percentFulfilled)));
-  const radius = 16;
+  const radius = 18;
   const circumference = 2 * Math.PI * radius;
   const allocated = (percent / 100) * circumference;
 
@@ -35,15 +35,15 @@ export function OrderFulfillmentPie({
         r={radius}
         fill="none"
         stroke="#E4E4E7"
-        strokeWidth={6}
+        strokeWidth={2}
       />
       <Circle
         cx="20"
         cy="20"
         r={radius}
         fill="none"
-        stroke="#10B981"
-        strokeWidth={6}
+        stroke="#10b981ff"
+        strokeWidth={1}
         strokeLinecap="round"
         strokeDasharray={`${allocated} ${circumference - allocated}`}
         rotation={-90}
@@ -57,7 +57,8 @@ export function OrderFulfillmentPie({
         fontWeight="500"
         fill="#111827"
       >
-        {`${percent}%`}
+        {/* {`${percent}%`} */}
+        {`${fulfillment.allocatedQuantity}/${fulfillment.requestedQuantity}`}
       </SvgText>
     </Svg>
   );
