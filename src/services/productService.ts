@@ -57,4 +57,18 @@ export const productService = {
       body: input,
     });
   },
+
+  async uploadProductImage(formData: FormData): Promise<{ url: string; mimeType: string }> {
+    return apiRequest<{ url: string; mimeType: string }>(API_ENDPOINTS.products.image, {
+      method: "POST",
+      body: formData,
+    });
+  },
+
+  async updateProduct(id: string, input: Partial<Pick<Product, "images">>): Promise<Product> {
+    return apiRequest<Product>(API_ENDPOINTS.products.update(id), {
+      method: "PATCH",
+      body: input,
+    });
+  },
 };

@@ -47,6 +47,7 @@ export const API_ENDPOINTS = {
     list: `${API_BASE_URL}/products`,
     search: `${API_BASE_URL}/products`,
     create: `${API_BASE_URL}/products`,
+    update: (id: string) => `${API_BASE_URL}/products/${id}`,
     image: `${API_BASE_URL}/products/image`,
   },
 

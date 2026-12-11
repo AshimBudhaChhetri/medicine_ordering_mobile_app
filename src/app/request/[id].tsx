@@ -26,6 +26,7 @@ import { useResponsive } from "../../hooks/useResponsive";
 import { documentService } from "../../services/documentService";
 import { orderService } from "../../services/orderService";
 import { Order, OrderItem, OrderItemStatus, OrderStatus } from "../../types/order";
+import { convertTextStyleToRNTextStyle } from "expo-router/build/utils/font.js";
 
 function formatMoney(value: number | string | null | undefined): string {
   if (value == null) return "—";
@@ -657,7 +658,7 @@ export default function OrderDetailsScreen() {
                   <MaterialCommunityIcons
                     name="map-marker-outline"
                     size={14}
-                    color="#000000"
+                    color="#636363ff"
                   />
                   <Text style={styles.metaLightText} numberOfLines={2}>
                     {stockistLocationLabel(order)}
@@ -684,11 +685,10 @@ export default function OrderDetailsScreen() {
 
                   <View style={styles.inlineMetaRow}>
                     <MaterialCommunityIcons
-                      name="calendar-outline"
+                      name="calendar-plus"
                       size={13}
-                      color="#000000"
+                      color="#636363ff"
                     />
-                    <Text style={styles.metaLightText}>Created on: </Text>
                     <Text style={styles.metaNormalText}>
                       {formatDateTime(order.createdAt)}
                     </Text>
@@ -698,9 +698,8 @@ export default function OrderDetailsScreen() {
                     <MaterialCommunityIcons
                       name="account-outline"
                       size={13}
-                      color="#000000"
+                      color="#636363ff"
                     />
-                    <Text style={styles.metaLightText}>Requested by: </Text>
                     <Text style={styles.metaNormalText}>
                       {order.createdBy?.name || "MR"}
                       {order.createdBy?.role ? ` (${order.createdBy.role})` : ""}
@@ -712,12 +711,23 @@ export default function OrderDetailsScreen() {
                       <MaterialCommunityIcons
                         name="shield-check-outline"
                         size={13}
-                        color="#000000"
+                        color="#636363ff"
                       />
                       <Text style={styles.metaNormalText}>
                         {order.approvedBy.name}
+                      </Text>
+                    </View>
+                  )}
+                  {order.approvedBy && (
+                    <View style={styles.inlineMetaRow}>
+                      <MaterialCommunityIcons
+                        name="calendar-check"
+                        size={13}
+                        color="#636363ff"
+                      />
+                      <Text style={styles.metaNormalText}>
                         {order.approvedAt
-                          ? ` • ${formatDateTime(order.approvedAt)}`
+                          ? `${formatDateTime(order.approvedAt)}`
                           : ""}
                       </Text>
                     </View>
@@ -1194,10 +1204,6 @@ const styles = StyleSheet.create({
   backButton: {
     width: 36,
     height: 36,
-    borderRadius: 10,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    backgroundColor: "#FFFFFF",
     justifyContent: "center",
     alignItems: "center",
   },
@@ -1346,12 +1352,12 @@ const styles = StyleSheet.create({
   metaLightText: {
     fontSize: 12,
     fontWeight: "300",
-    color: "#000000",
+    color: "#636363ff",
   },
   metaNormalText: {
     fontSize: 12,
     fontWeight: "400",
-    color: "#000000",
+    color: "#636363ff",
   },
   grandTotalCol: {
     alignItems: "flex-end",

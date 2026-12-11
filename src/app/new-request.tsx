@@ -1,4 +1,5 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
+import { Image } from "expo-image";
 import { router, useFocusEffect, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useMemo, useRef, useState } from "react";
 import {
@@ -14,11 +15,12 @@ import {
 } from "react-native";
 import { SafeAreaView } from "react-native-safe-area-context";
 
-import { useProducts } from "../../context/ProductContext";
-import { useRequests } from "../../context/RequestContext";
-import { useStockists } from "../../context/StockistContext";
-import { OrderType } from "../../types/order";
-import { Product } from "../../types/product";
+import { getMediaUrl } from "../config/api";
+import { useProducts } from "../context/ProductContext";
+import { useRequests } from "../context/RequestContext";
+import { useStockists } from "../context/StockistContext";
+import { OrderType } from "../types/order";
+import { Product } from "../types/product";
 
 export default function NewOrderScreen() {
   const params = useLocalSearchParams<{
@@ -40,6 +42,7 @@ export default function NewOrderScreen() {
   );
   const [selectedToStockistId, setSelectedToStockistId] = useState<string | undefined>();
   const [cart, setCart] = useState<Record<string, { quantity: number }>>({});
+  const [qtyDrafts, setQtyDrafts] = useState<Record<string, string>>({});
   const [searchQuery, setSearchQuery] = useState("");
   const [isSubmitting, setIsSubmitting] = useState(false);
   const [orderSuccess, setOrderSuccess] = useState<{ orderNo: string; orderId: string } | null>(null);
@@ -117,7 +120,7 @@ export default function NewOrderScreen() {
   const totalAmount = useMemo(() => {
     return selectedMedicines.reduce((sum, p) => {
       const qty = cart[p.id]?.quantity ?? 0;
-      const rate = parseFloat(p.price) || 0;
+      const rate = parseFloat(p.rate) || 0;
       return sum + qty * rate;
     }, 0);
   }, [selectedMedicines, cart]);
@@ -170,25 +173,43 @@ export default function NewOrderScreen() {
       const next = { ...prev };
       if (next[product.id]) {
         delete next[product.id];
+        setQtyDrafts((d) => {
+          const nd = { ...d };
+          delete nd[product.id];
+          return nd;
+        });
       } else {
         next[product.id] = { quantity: 1 };
+        setQtyDrafts((d) => ({ ...d, [product.id]: "1" }));
       }
       return next;
     });
   }
 
   function updateQuantity(productId: string, quantity: number) {
-    setCart((prev) => {
-      if (quantity <= 0) {
-        const next = { ...prev };
-        delete next[productId];
-        return next;
-      }
-      return {
-        ...prev,
-        [productId]: { quantity },
-      };
-    });
+    const safe = Math.max(1, Math.floor(quantity) || 1);
+    setCart((prev) => ({
+      ...prev,
+      [productId]: { quantity: safe },
+    }));
+    setQtyDrafts((d) => ({ ...d, [productId]: String(safe) }));
+  }
+
+  function handleQtyChange(productId: string, text: string) {
+    const digits = text.replace(/[^0-9]/g, "");
+    setQtyDrafts((d) => ({ ...d, [productId]: digits }));
+    if (digits === "") return;
+    const n = parseInt(digits, 10);
+    if (Number.isFinite(n) && n > 0) {
+      setCart((prev) => ({ ...prev, [productId]: { quantity: n } }));
+    }
+  }
+
+  function handleQtyBlur(productId: string) {
+    const raw = qtyDrafts[productId];
+    const n = parseInt(raw ?? "", 10);
+    const safe = Number.isFinite(n) && n > 0 ? n : (cart[productId]?.quantity ?? 1);
+    updateQuantity(productId, safe);
   }
 
   function handleOrderTypeSelect(nextType: OrderType) {
@@ -246,7 +267,7 @@ export default function NewOrderScreen() {
           productName: product.name,
           quantity: itemState.quantity,
           bonus: 0,
-          rate: parseFloat(product.price) || 0,
+          rate: parseFloat(product.rate) || 0,
           productId: product.id,
         };
       });
@@ -510,26 +531,32 @@ export default function NewOrderScreen() {
             contentContainerStyle={styles.listContent}
             renderItem={({ item }) => {
               const isSelected = (cart[item.id]?.quantity ?? 0) > 0;
+              const imageUrl = getMediaUrl(item.images?.[0] ?? item.imageUrl);
+              const priceNum = parseFloat(item.rate) || 0;
               return (
                 <Pressable
                   style={[styles.itemCard, isSelected && styles.itemCardSelected]}
                   onPress={() => toggleProduct(item)}
                 >
                   <View style={[styles.itemImageBox, isSelected && styles.itemImageBoxSelected]}>
-                    <MaterialCommunityIcons
-                      name="image-outline"
-                      size={26}
-                      color={isSelected ? "#2563EB" : "#9CA3AF"}
-                    />
+                    {imageUrl ? (
+                      <Image source={{ uri: imageUrl }} style={styles.itemImage} contentFit="cover" />
+                    ) : (
+                      <MaterialCommunityIcons
+                        name="image-outline"
+                        size={26}
+                        color={isSelected ? "#2563EB" : "#9CA3AF"}
+                      />
+                    )}
                   </View>
                   <View style={styles.itemInfo}>
                     <Text style={styles.itemTitle} numberOfLines={1}>
                       {item.name}
                     </Text>
                     <Text style={styles.itemSubtitle} numberOfLines={1}>
-                      {item.type} • {item.unit}
+                      {item.type} · {item.unit}
                     </Text>
-                    <Text style={styles.itemPrice}>Rs. {item.price}</Text>
+                    <Text style={styles.itemPrice}>Rs. {priceNum.toFixed(2)}</Text>
                   </View>
                   {isSelected && (
                     <View style={styles.selectedCheck}>
@@ -557,13 +584,18 @@ export default function NewOrderScreen() {
             contentContainerStyle={styles.listContent}
             renderItem={({ item }) => {
               const currentQty = cart[item.id]?.quantity ?? 1;
-              const rate = parseFloat(item.price) || 0;
+              const rate = parseFloat(item.rate) || 0;
               const subtotal = currentQty * rate;
+              const imageUrl = getMediaUrl(item.images?.[0] ?? item.imageUrl);
 
               return (
                 <View style={styles.adjustCard}>
                   <View style={styles.adjustImageBox}>
-                    <MaterialCommunityIcons name="image-outline" size={26} color="#9CA3AF" />
+                    {imageUrl ? (
+                      <Image source={{ uri: imageUrl }} style={styles.itemImage} contentFit="cover" />
+                    ) : (
+                      <MaterialCommunityIcons name="image-outline" size={26} color="#9CA3AF" />
+                    )}
                   </View>
 
                   <View style={{ display: "flex", flexDirection: "column", flexBasis: "auto", flexGrow: 1 }}>
@@ -571,18 +603,27 @@ export default function NewOrderScreen() {
                       <Text style={styles.itemTitle} numberOfLines={1}>
                         {item.name}
                       </Text>
-                      <View style={{ display: "flex", flexDirection: "row", gap: "60" }}>
+                      <View style={{ display: "flex", flexDirection: "row", gap: 60 }}>
                         <Text style={styles.itemSubtitle} numberOfLines={1}>
-                          Rs. {item.price}
+                          Rs. {rate.toFixed(2)}
                         </Text>
                         <Text style={styles.itemSubtitle} numberOfLines={1}>
-                          Total: Rs. {subtotal}
+                          Total: Rs. {subtotal.toFixed(2)}
                         </Text>
                       </View>
                     </View>
-                    {/* Stepper with count, [+], [-] */}
+                    {/* Stepper with editable count, [+], [-] */}
                     <View style={styles.stepperContainer}>
-                      <Text style={styles.stepperValue}>{currentQty}</Text>
+                      <TextInput
+                        style={styles.stepperInput}
+                        value={qtyDrafts[item.id] ?? String(currentQty)}
+                        onChangeText={(t) => handleQtyChange(item.id, t)}
+                        onBlur={() => handleQtyBlur(item.id)}
+                        keyboardType="number-pad"
+                        inputMode="numeric"
+                        selectTextOnFocus
+                        accessibilityLabel="Quantity"
+                      />
                       <View style={{ display: "flex", flexDirection: "row", gap: 10, paddingRight: 20 }}>
                         <Pressable
                           style={({ pressed }) => [styles.stepperBtn, pressed && { opacity: 0.6 }]}
@@ -787,11 +828,16 @@ const styles = StyleSheet.create({
     backgroundColor: "#EFF6FF",
   },
   itemImageBox: {
-    width: 68,
-    alignSelf: "stretch",
+    width: 72,
+    height: 72,
     backgroundColor: "#F3F4F6",
     justifyContent: "center",
     alignItems: "center",
+    overflow: "hidden",
+  },
+  itemImage: {
+    width: "100%",
+    height: "100%",
   },
   itemImageBoxSelected: {
     backgroundColor: "#DBEAFE",
@@ -834,6 +880,7 @@ const styles = StyleSheet.create({
     backgroundColor: "#F3F4F6",
     justifyContent: "center",
     alignItems: "center",
+    overflow: "hidden",
   },
   adjustInfo: {
     flex: 1,
@@ -852,6 +899,17 @@ const styles = StyleSheet.create({
     color: "#000000",
     minWidth: 26,
     textAlign: "center",
+  },
+  stepperInput: {
+    fontSize: 17,
+    fontWeight: "500",
+    color: "#000000",
+    minWidth: 44,
+    textAlign: "center",
+    paddingVertical: 6,
+    paddingHorizontal: 4,
+    borderBottomWidth: 1,
+    borderBottomColor: "#D1D5DB",
   },
   stepperBtn: {
     width: 44,

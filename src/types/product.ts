@@ -17,13 +17,12 @@ export interface Product {
   unit: string;
   typeId: string;
   type: string;
-  mrp: string;
-  sales: string;
-  price: string;
+  rate: string;
   batch: string;
   expiry: string;
   amount: number;
   remarks?: string | null;
+  images?: string[] | null;
   imageUrl?: string | null;
   createdAt: string;
   updatedAt: string;
@@ -38,9 +37,7 @@ export interface CreateProductInput {
   name: string;
   unitId?: string;
   typeId?: string;
-  mrp?: number;
-  sales?: number;
-  price: number;
+  rate: number;
   batch?: string;
   expiry?: string;
   amount?: number;

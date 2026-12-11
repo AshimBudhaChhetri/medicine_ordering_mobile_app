@@ -260,13 +260,12 @@ export default function MessagingScreen() {
 const styles = StyleSheet.create({
   safeArea: { flex: 1, backgroundColor: "#FFFFFF" },
   header: {
-    paddingHorizontal: 20,
-    paddingTop: 16,
+    paddingHorizontal: 16,
+    paddingTop: 8,
     paddingBottom: 8,
   },
   screenTitle: {
     fontSize: 18,
-    fontStyle: "italic",
     fontWeight: "normal",
     color: "#000000",
     letterSpacing: -0.5,

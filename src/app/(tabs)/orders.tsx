@@ -1,6 +1,7 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { LinearGradient } from "expo-linear-gradient";
 import { router, useFocusEffect } from "expo-router";
+import { CheckCircleIcon, ClockCountdownIcon, ChatTextIcon, PaperclipIcon, XCircleIcon } from "phosphor-react-native";
 import { useCallback, useMemo, useState } from "react";
 import {
   FlatList,
@@ -112,91 +113,95 @@ export default function OrdersScreen() {
     const grandTotal = item.grandTotal ?? 4900;
 
     return (
-      <View style={styles.cardContainer}>
-        {/* Left main clickable area */}
-        <Pressable
-          style={styles.cardLeftContent}
-          onPress={() =>
-            router.push({
-              pathname: "/request/[id]",
-              params: { id: item.id },
-            })
-          }
-        >
-          {/* Line 1: Stockist name and location */}
-          <View style={styles.stockistRow}>
-            <Text style={styles.stockistName} numberOfLines={1}>
-              {stockistName}
-            </Text>
-            {stockistLocation ? (
-              <Text style={styles.locationTag}>{stockistLocation}</Text>
-            ) : null}
-          </View>
-
-          {/* Line 2: Transfer row — only shown for STOCKIST_TRANSFER orders */}
-          {item.orderType === "STOCKIST_TRANSFER" && (
-            <View style={styles.transferRow}>
-              <MaterialCommunityIcons name="swap-horizontal" size={18} color="#111827" />
-              <Text style={styles.toStockistName} numberOfLines={1}>
-                {toStockistName}
+      <View style={styles.cardShadow}>
+        <View style={styles.cardContainer}>
+          {/* Left main clickable area */}
+          <Pressable
+            style={styles.cardLeftContent}
+            onPress={() =>
+              router.push({
+                pathname: "/request/[id]",
+                params: { id: item.id },
+              })
+            }
+          >
+            {/* Line 1: Stockist name and location */}
+            <View style={styles.stockistRow}>
+              <Text style={styles.stockistName} numberOfLines={1}>
+                {stockistName}
               </Text>
-              {toStockistLocation ? (
-                <Text style={styles.locationTag}>{toStockistLocation}</Text>
+              {stockistLocation ? (
+                <Text style={styles.locationTag}>{stockistLocation}</Text>
               ) : null}
             </View>
-          )}
 
-          {/* Line 3: Status icon + Items count + Total amount */}
-          <View style={styles.metaRow}>
-            {status === "approved" ? (
-              <MaterialCommunityIcons name="check-circle" size={18} color="#22C55E" />
-            ) : status === "rejected" ? (
-              <MaterialCommunityIcons name="close-circle" size={18} color="#EF4444" />
-            ) : (
-              <MaterialCommunityIcons name="clock-time-four" size={18} color="#F59E0B" />
-            )}
-
-            <View style={styles.metaItem}>
-              <MaterialCommunityIcons name="paperclip" size={14} color="#9CA3AF" />
-              <Text style={styles.metaText}>{itemCount}</Text>
-            </View>
-
-            <View style={styles.metaItem}>
-              <MaterialCommunityIcons name="currency-inr" size={14} color="#9CA3AF" />
-              <Text style={styles.metaText}>Rs. {grandTotal}</Text>
-            </View>
-
-            {item.fulfillment?.isPartial && (
-              <View style={styles.metaPie} pointerEvents="none">
-                <OrderFulfillmentPie fulfillment={item.fulfillment} size={32} />
+            {/* Line 2: Transfer row — only shown for STOCKIST_TRANSFER orders */}
+            {item.orderType === "STOCKIST_TRANSFER" && (
+              <View style={styles.transferRow}>
+                <MaterialCommunityIcons name="swap-horizontal" size={18} color="#111827" />
+                <Text style={styles.toStockistName} numberOfLines={1}>
+                  {toStockistName}
+                </Text>
+                {toStockistLocation ? (
+                  <Text style={styles.locationTag}>{toStockistLocation}</Text>
+                ) : null}
               </View>
             )}
-          </View>
-        </Pressable>
 
-        {/* Right Action Button 1: Attachments / Documents (Light Blue) */}
-        <Pressable
-          style={({ pressed }) => [
-            styles.actionBtnBlue,
-            pressed ? styles.actionBtnBluePressed : styles.actionBtnBlueNormal,
-          ]}
-          onPress={() => setDocumentsOrder({ id: item.id, orderNo: item.orderNo })}
-          accessibilityLabel="Attached documents"
-        >
-          <MaterialCommunityIcons name="paperclip" size={22} color="#5e85d9ff" />
-        </Pressable>
+            {/* Line 3: Status icon + Items count + Total amount */}
+            <View style={styles.metaRow}>
+              {status === "approved" ? (
+                <CheckCircleIcon size={20} color="#2AC000" weight="fill" />
+              ) : status === "rejected" ? (
+                <XCircleIcon size={20} color="#EF4444" weight="fill" />
+              ) : (
+                <ClockCountdownIcon size={20} color="#ffc814ff" weight="fill" />
+              )}
 
-        {/* Right Action Button 2: Remarks / Chat (Light Yellow) */}
-        <Pressable
-          style={({ pressed }) => [
-            styles.actionBtnGreen,
-            pressed ? styles.actionBtnGreenPressed : styles.actionBtnGreenNormal,
-          ]}
-          onPress={() => setReviewOrder({ id: item.id, orderNo: item.orderNo })}
-          accessibilityLabel="Comments and timeline"
-        >
-          <MaterialCommunityIcons name="message-text-outline" size={22} color="#808080ff" />
-        </Pressable>
+              <View style={styles.metaItem}>
+                <MaterialCommunityIcons name="pill" size={14} color="#9CA3AF" />
+                <Text style={styles.metaText}>{itemCount}</Text>
+              </View>
+
+              <View style={styles.metaItem}>
+                {/* <MaterialCommunityIcons name="currency-inr" size={14} color="#9CA3AF" /> */}
+                <Text style={styles.metaText}>Rs. {grandTotal}</Text>
+              </View>
+
+              {item.fulfillment?.isPartial && (
+                <View style={styles.metaPie} pointerEvents="none">
+                  <OrderFulfillmentPie fulfillment={item.fulfillment} size={32} />
+                </View>
+              )}
+            </View>
+          </Pressable>
+
+          {/* Right Action Button 1: Attachments / Documents (Light Blue) */}
+          <Pressable
+            style={({ pressed }) => [
+              styles.actionBtnBlue,
+              pressed ? styles.actionBtnBluePressed : styles.actionBtnBlueNormal,
+            ]}
+            onPress={() => setDocumentsOrder({ id: item.id, orderNo: item.orderNo })}
+            accessibilityLabel="Attached documents"
+          >
+            {/* <MaterialCommunityIcons name="paperclip" size={22} color="#5e85d9ff" /> */}
+            <PaperclipIcon size={22} color="#5e85d9ff" />
+          </Pressable>
+
+          {/* Right Action Button 2: Remarks / Chat (Light Yellow) */}
+          <Pressable
+            style={({ pressed }) => [
+              styles.actionBtnGreen,
+              pressed ? styles.actionBtnGreenPressed : styles.actionBtnGreenNormal,
+            ]}
+            onPress={() => setReviewOrder({ id: item.id, orderNo: item.orderNo })}
+            accessibilityLabel="Comments and timeline"
+          >
+            {/* <MaterialCommunityIcons name="message-text-outline" size={22} color="#808080ff" /> */}
+            <ChatTextIcon size={22} color="#808080ff" />
+          </Pressable>
+        </View>
       </View>
     );
   };
@@ -219,9 +224,6 @@ export default function OrdersScreen() {
           {/* Top Line: Title "Orders" on left, "rejected" and "pending" on right */}
           <View style={styles.headerTopLine}>
             <Text style={styles.screenTitle}>Orders</Text>
-            <View style={styles.pillsRow}>
-
-            </View>
           </View>
 
           {/* Bottom Line of Pills: "All" and "approved" */}
@@ -275,20 +277,28 @@ export default function OrdersScreen() {
             <Pressable
               style={[
                 styles.filterPill,
-                activeFilter === "PENDING" ? styles.filterPillPendingActive : styles.filterPillInactive,
+                activeFilter === "PENDING" ? styles.filterPillPendingActive : counts.pending ? {
+                  backgroundColor: "#e4d58c40",
+                } : styles.filterPillInactive,
               ]}
               onPress={() => setActiveFilter(activeFilter === "PENDING" ? "ALL" : "PENDING")}
             >
               <Text
                 style={[
                   styles.pillLabel,
-                  activeFilter === "PENDING" ? styles.pillLabelActive : styles.pillLabelInactive,
+                  activeFilter === "PENDING" ? styles.pillLabelActive : counts.pending ? {
+                    color: "#ff7b00c2",
+                    fontWeight: "400",
+                  } : styles.pillLabelInactive,
                 ]}
               >
                 pending{" "}
                 <Text
                   style={
-                    activeFilter === "PENDING" ? styles.pillCountActive : styles.pillCountInactive
+                    activeFilter === "PENDING" ? styles.pillCountActive : counts.pending ? {
+                      color: "#ff7b00ff",
+                      fontWeight: "500",
+                    } : styles.pillCountInactive
                   }
                 >
                   {counts.pending}
@@ -384,9 +394,9 @@ export default function OrdersScreen() {
             pointerEvents="none"
           />
           <Pressable
-            style={({ pressed }) => [styles.newOrderButton, pressed && { opacity: 0.7 }]}
-            onPress={() => router.push("/(tabs)/new-request")}
-            accessibilityRole="button"
+            style={styles.newOrderButton}
+            onPress={() => router.push("/new-request")}
+            activeOpacity={0.9}
             accessibilityLabel="New Order"
           >
             <MaterialCommunityIcons name="plus-circle-outline" size={24} color="#000000" />
@@ -435,7 +445,6 @@ const styles = StyleSheet.create({
   },
   screenTitle: {
     fontSize: 18,
-    fontStyle: "italic",
     fontWeight: "normal",
     color: "#000000",
     letterSpacing: -0.5,
@@ -517,12 +526,19 @@ const styles = StyleSheet.create({
   },
   cardContainer: {
     flexDirection: "row",
-    backgroundColor: "#F8F9FA",
-    borderRadius: 18,
-    borderWidth: 1,
-    borderColor: "#FFFFFF",
-    marginBottom: 14,
+    backgroundColor: "#F5F5F5",
+    borderRadius: 15,
     overflow: "hidden",
+  },
+  cardShadow: {
+    marginBottom: 14,
+    borderRadius: 15,
+    shadowColor: "#000000",
+    shadowOffset: { width: 0, height: 1 },
+    shadowOpacity: 0.03,
+    shadowRadius: 4,
+    elevation: 1,
+    backgroundColor: "transparent",
   },
   cardLeftContent: {
     flex: 1,
@@ -605,8 +621,8 @@ const styles = StyleSheet.create({
     backgroundColor: "#F8F9FA",
     justifyContent: "center",
     alignItems: "center",
-    borderTopRightRadius: 18,
-    borderBottomRightRadius: 18,
+    borderTopRightRadius: 15,
+    borderBottomRightRadius: 15,
   },
   actionBtnGreenNormal: {
     borderBottomWidth: 1.5,

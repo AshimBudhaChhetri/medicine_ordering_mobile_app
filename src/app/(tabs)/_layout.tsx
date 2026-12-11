@@ -1,3 +1,4 @@
+import Ionicons from '@expo/vector-icons/Ionicons';
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
 import { Image } from "expo-image";
 import { Tabs } from "expo-router";
@@ -10,14 +11,29 @@ import { useAuth } from "../../context/AuthContext";
 
 function TabIcon({
   icon,
+  altIcon,
   focused,
 }: {
-  icon: keyof typeof MaterialCommunityIcons.glyphMap;
+  icon?: keyof typeof MaterialCommunityIcons.glyphMap;
+  altIcon?: keyof typeof Ionicons.glyphMap;
   focused: boolean;
 }) {
   return (
     <View style={[styles.iconContainer, focused && styles.iconContainerActive]}>
-      <MaterialCommunityIcons name={icon} size={26} color="#000000" />
+      {altIcon ?
+        <Ionicons
+          name={altIcon}
+          size={26}
+          color="#000000"
+        />
+        :
+        <MaterialCommunityIcons
+          name={icon ?? 'chat-question'}
+          size={26}
+          color="#000000"
+        />
+      }
+
     </View>
   );
 }
@@ -99,7 +115,7 @@ export default function TabLayout() {
             { height: 64 + insets.bottom, paddingBottom: insets.bottom || 8 },
           ],
           tabBarItemStyle: { alignItems: "center", justifyContent: "center" },
-          tabBarIconStyle: { width: 48, height: 48 },
+          tabBarIconStyle: { width: 48, height: 38 },
           tabBarHideOnKeyboard: true,
           tabBarButton: NoRippleTabButton,
           lazy: false,
@@ -144,7 +160,7 @@ export default function TabLayout() {
           options={{
             title: "Messaging",
             tabBarIcon: ({ focused }) => (
-              <TabIcon icon="chat-outline" focused={focused} />
+              <TabIcon altIcon="chatbubble-outline" focused={focused} />
             ),
           }}
         />
@@ -168,20 +184,6 @@ export default function TabLayout() {
 
         <Tabs.Screen
           name="home"
-          options={{
-            href: null,
-          }}
-        />
-
-        <Tabs.Screen
-          name="notifications"
-          options={{
-            href: null,
-          }}
-        />
-
-        <Tabs.Screen
-          name="new-request"
           options={{
             href: null,
           }}
