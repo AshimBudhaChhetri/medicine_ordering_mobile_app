@@ -4,8 +4,10 @@ import { router, useLocalSearchParams } from "expo-router";
 import { useCallback, useEffect, useRef, useState } from "react";
 import {
   ActivityIndicator,
+  Alert,
   FlatList,
   KeyboardAvoidingView,
+  Modal,
   Platform,
   Pressable,
   StyleSheet,
@@ -18,6 +20,11 @@ import { SafeAreaView, useSafeAreaInsets } from "react-native-safe-area-context"
 import { getMediaUrl } from "../../config/api";
 import { useAuth } from "../../context/AuthContext";
 import { ChatMessageView, chatService } from "../../services/chatService";
+
+type ImagePickerAsset = import("expo-image-picker").ImagePickerAsset;
+const getImagePicker = () =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load to avoid native-module crash before rebuild
+  require("expo-image-picker") as typeof import("expo-image-picker");
 
 // ─── Helpers ──────────────────────────────────────────────────────────────────
 
@@ -41,10 +48,12 @@ function MessageBubble({
   msg,
   isMine,
   showSender,
+  onOpenImage,
 }: {
   msg: ChatMessageView;
   isMine: boolean;
   showSender: boolean;
+  onOpenImage: (url: string) => void;
 }) {
   const senderAvatar = getMediaUrl(msg.sender.image);
 
@@ -79,7 +88,7 @@ function MessageBubble({
           <Text style={styles.senderName}>{msg.sender.name}</Text>
         )}
 
-        <View style={[styles.bubble, isMine ? styles.bubbleMine : styles.bubbleTheirs]}>
+        <View style={[styles.bubble, isMine ? styles.bubbleMine : styles.bubbleTheirs, msg.attachments.some((a) => a.kind === "IMAGE") && !msg.body && styles.bubbleImageOnly]}>
           {msg.body ? (
             <Text style={[styles.bubbleText, isMine && styles.bubbleTextMine]}>
               {msg.body}
@@ -88,18 +97,28 @@ function MessageBubble({
 
           {msg.attachments.length > 0 && (
             <View style={styles.attachments}>
-              {msg.attachments.map((att) => (
-                <View key={att.id} style={styles.attachmentPill}>
-                  <MaterialCommunityIcons
-                    name={att.kind === "IMAGE" ? "image-outline" : "file-outline"}
-                    size={14}
-                    color="#6B7280"
-                  />
-                  <Text style={styles.attachmentName} numberOfLines={1}>
-                    {att.name}
-                  </Text>
-                </View>
-              ))}
+              {msg.attachments.map((att) => {
+                const imageUrl = att.kind === "IMAGE" ? getMediaUrl(att.url) : null;
+                if (imageUrl) {
+                  return (
+                    <Pressable key={att.id} onPress={() => onOpenImage(imageUrl)} style={styles.imageAttachmentWrap}>
+                      <Image
+                        source={{ uri: imageUrl }}
+                        style={styles.imageAttachment}
+                        contentFit="cover"
+                      />
+                    </Pressable>
+                  );
+                }
+                return (
+                  <View key={att.id} style={styles.attachmentPill}>
+                    <MaterialCommunityIcons name="file-outline" size={14} color="#6B7280" />
+                    <Text style={styles.attachmentName} numberOfLines={1}>
+                      {att.name}
+                    </Text>
+                  </View>
+                );
+              })}
             </View>
           )}
         </View>
@@ -128,6 +147,8 @@ export default function ChatScreen() {
   const [hasMore, setHasMore] = useState(false);
   const [cursor, setCursor] = useState<string | undefined>(undefined);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
+  const [viewerImage, setViewerImage] = useState<string | null>(null);
 
   const listRef = useRef<FlatList<ChatMessageView>>(null);
   const pollRef = useRef<ReturnType<typeof setInterval> | null>(null);
@@ -204,18 +225,85 @@ export default function ChatScreen() {
       const clientId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
       const msg = await chatService.sendMessage(id, text, clientId);
       setMessages((prev) => {
-        // Avoid duplicates
         if (prev.find((m) => m.id === msg.id)) return prev;
         return [...prev, msg];
       });
       latestIdRef.current = msg.id;
       setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
     } catch {
-      setDraft(text); // restore on failure
+      setDraft(text);
     } finally {
       setIsSending(false);
     }
   }, [draft, isSending, id]);
+
+  const sendPickedImage = useCallback(
+    async (asset: ImagePickerAsset) => {
+      if (!id || isUploadingPhoto || isSending) return;
+      setIsUploadingPhoto(true);
+      try {
+        const name =
+          asset.fileName ||
+          `photo.${(asset.mimeType?.split("/")[1] || "jpg").replace("jpeg", "jpg")}`;
+        const clientId = `${Date.now()}-${Math.random().toString(36).slice(2)}`;
+        const msg = await chatService.sendMessage(id, draft.trim(), clientId, [
+          { uri: asset.uri, name, mimeType: asset.mimeType ?? undefined },
+        ]);
+        setDraft("");
+        setMessages((prev) => {
+          if (prev.find((m) => m.id === msg.id)) return prev;
+          return [...prev, msg];
+        });
+        latestIdRef.current = msg.id;
+        setTimeout(() => listRef.current?.scrollToEnd({ animated: true }), 100);
+      } catch (err: any) {
+        Alert.alert("Upload failed", err?.message ?? "Could not send photo.");
+      } finally {
+        setIsUploadingPhoto(false);
+      }
+    },
+    [id, isUploadingPhoto, isSending, draft]
+  );
+
+  const handleOpenCamera = useCallback(async () => {
+    try {
+      const ImagePicker = getImagePicker();
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert("Permission needed", "Camera permission is required to take photos.");
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({
+        mediaTypes: ["images"],
+        quality: 0.8,
+      });
+      if (!result.canceled && result.assets?.[0]) {
+        await sendPickedImage(result.assets[0]);
+      }
+    } catch (err: any) {
+      Alert.alert("Camera unavailable", err?.message ?? "Rebuild the app to enable image picker.");
+    }
+  }, [sendPickedImage]);
+
+  const handlePickImage = useCallback(async () => {
+    try {
+      const ImagePicker = getImagePicker();
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert("Permission needed", "Photo library permission is required.");
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({
+        mediaTypes: ["images"],
+        quality: 0.8,
+      });
+      if (!result.canceled && result.assets?.[0]) {
+        await sendPickedImage(result.assets[0]);
+      }
+    } catch (err: any) {
+      Alert.alert("Image picker unavailable", err?.message ?? "Rebuild the app to enable image picker.");
+    }
+  }, [sendPickedImage]);
 
   // ─── Render ────────────────────────────────────────────────────────────────
 
@@ -225,7 +313,12 @@ export default function ChatScreen() {
       const prev = messages[index - 1];
       const showSender = !isMine && (!prev || prev.senderId !== item.senderId);
       return (
-        <MessageBubble msg={item} isMine={isMine} showSender={showSender} />
+        <MessageBubble
+          msg={item}
+          isMine={isMine}
+          showSender={showSender}
+          onOpenImage={setViewerImage}
+        />
       );
     },
     [messages, user?.id]
@@ -290,29 +383,67 @@ export default function ChatScreen() {
           />
         )}
 
+        <Modal visible={!!viewerImage} transparent animationType="fade" onRequestClose={() => setViewerImage(null)}>
+          <Pressable style={styles.viewerRoot} onPress={() => setViewerImage(null)}>
+            <Pressable style={styles.viewerClose} onPress={() => setViewerImage(null)} accessibilityLabel="Close image">
+              <MaterialCommunityIcons name="close" size={28} color="#FFFFFF" />
+            </Pressable>
+            {viewerImage ? (
+              <Image source={{ uri: viewerImage }} style={styles.viewerImage} contentFit="contain" />
+            ) : null}
+          </Pressable>
+        </Modal>
+
         {/* Composer */}
         <View style={[styles.composer, { paddingBottom: 10 + insets.bottom }]}>
-          <TextInput
-            style={styles.composerInput}
-            value={draft}
-            onChangeText={setDraft}
-            placeholder="Message…"
-            placeholderTextColor="#9CA3AF"
-            multiline
-            maxLength={4000}
-            returnKeyType="default"
-          />
           <Pressable
-            style={[styles.sendBtn, (!draft.trim() || isSending) && styles.sendBtnDisabled]}
-            onPress={handleSend}
-            disabled={!draft.trim() || isSending}
+            style={styles.cameraBtn}
+            onPress={handleOpenCamera}
+            disabled={isSending || isUploadingPhoto}
+            accessibilityLabel="Open camera"
           >
-            {isSending ? (
+            {isUploadingPhoto ? (
               <ActivityIndicator size="small" color="#FFFFFF" />
             ) : (
-              <MaterialCommunityIcons name="send" size={20} color="#FFFFFF" />
+              <MaterialCommunityIcons name="camera-outline" size={20} color="#FFFFFF" />
             )}
           </Pressable>
+
+          <View style={styles.inputWrap}>
+            <TextInput
+              style={styles.composerInput}
+              value={draft}
+              onChangeText={setDraft}
+              placeholder="Message…"
+              placeholderTextColor="#9CA3AF"
+              multiline
+              maxLength={4000}
+              returnKeyType="default"
+            />
+            {draft.trim().length === 0 ? (
+              <Pressable
+                style={styles.inputIconBtn}
+                onPress={handlePickImage}
+                disabled={isSending || isUploadingPhoto}
+                accessibilityLabel="Pick image"
+              >
+                <MaterialCommunityIcons name="image-outline" size={22} color="#6B7280" />
+              </Pressable>
+            ) : (
+              <Pressable
+                style={[styles.sendIconBtn, isSending && styles.sendIconBtnDisabled]}
+                onPress={handleSend}
+                disabled={isSending || isUploadingPhoto}
+                accessibilityLabel="Send message"
+              >
+                {isSending ? (
+                  <ActivityIndicator size="small" color="#FFFFFF" />
+                ) : (
+                  <MaterialCommunityIcons name="send" size={18} color="#FFFFFF" />
+                )}
+              </Pressable>
+            )}
+          </View>
         </View>
       </KeyboardAvoidingView>
     </SafeAreaView>
@@ -414,7 +545,7 @@ const styles = StyleSheet.create({
   },
   bubbleTextMine: { color: "#FFFFFF" },
   /* Attachments */
-  attachments: { marginTop: 6, gap: 4 },
+  attachments: { marginTop: 6, gap: 6 },
   attachmentPill: {
     flexDirection: "row",
     alignItems: "center",
@@ -430,6 +561,12 @@ const styles = StyleSheet.create({
     color: "#6B7280",
     flex: 1,
   },
+  imageAttachmentWrap: { borderRadius: 10, overflow: "hidden" },
+  imageAttachment: { width: 220, height: 220, borderRadius: 10, backgroundColor: "#E5E7EB" },
+  bubbleImageOnly: { padding: 4, overflow: "hidden" },
+  viewerRoot: { flex: 1, backgroundColor: "rgba(0,0,0,0.95)", justifyContent: "center", alignItems: "center" },
+  viewerClose: { position: "absolute", top: 52, right: 20, zIndex: 2, padding: 8 },
+  viewerImage: { width: "100%", height: "82%" },
   msgTime: {
     fontSize: 10,
     fontWeight: "300",
@@ -442,28 +579,14 @@ const styles = StyleSheet.create({
   composer: {
     flexDirection: "row",
     alignItems: "flex-end",
-    paddingHorizontal: 16,
+    paddingHorizontal: 12,
     paddingTop: 10,
     borderTopWidth: 1,
     borderTopColor: "#F3F4F6",
     backgroundColor: "#FFFFFF",
+    gap: 10,
   },
-  composerInput: {
-    flex: 1,
-    minHeight: 44,
-    maxHeight: 120,
-    borderWidth: 1,
-    borderColor: "#E5E7EB",
-    borderRadius: 22,
-    paddingHorizontal: 16,
-    paddingTop: 11,
-    paddingBottom: 11,
-    fontSize: 15,
-    fontWeight: "400",
-    color: "#000000",
-    marginRight: 10,
-  },
-  sendBtn: {
+  cameraBtn: {
     width: 44,
     height: 44,
     borderRadius: 22,
@@ -471,5 +594,45 @@ const styles = StyleSheet.create({
     justifyContent: "center",
     alignItems: "center",
   },
-  sendBtnDisabled: { backgroundColor: "#BFDBFE" },
+  inputWrap: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "flex-end",
+    borderWidth: 1,
+    borderColor: "#E5E7EB",
+    borderRadius: 22,
+    paddingLeft: 14,
+    paddingRight: 5,
+    minHeight: 44,
+    backgroundColor: "#FFFFFF",
+  },
+  composerInput: {
+    flex: 1,
+    minHeight: 42,
+    maxHeight: 120,
+    paddingTop: 10,
+    paddingBottom: 10,
+    paddingRight: 8,
+    fontSize: 15,
+    fontWeight: "400",
+    color: "#000000",
+  },
+  inputIconBtn: {
+    width: 36,
+    height: 36,
+    borderRadius: 18,
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 4,
+  },
+  sendIconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
+    backgroundColor: "#2563EB",
+    justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 5,
+  },
+  sendIconBtnDisabled: { backgroundColor: "#BFDBFE" },
 });

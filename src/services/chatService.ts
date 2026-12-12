@@ -1,3 +1,6 @@
+import { File } from "expo-file-system";
+import { Platform } from "react-native";
+
 import { apiRequest } from "../api/client";
 import { API_BASE_URL } from "../config/api";
 
@@ -113,17 +116,27 @@ export const chatService = {
   },
 
   /**
-   * Send a text message. Uses multipart/form-data because the endpoint
-   * uses `FilesInterceptor`. We send no files here — text only.
+   * Send a message. Uses multipart/form-data because the endpoint
+   * uses `FilesInterceptor` (supports text and/or image/document files).
    */
   async sendMessage(
     conversationId: string,
     body: string,
-    clientId?: string
+    clientId?: string,
+    attachments?: { uri: string; name: string; mimeType?: string }[]
   ): Promise<ChatMessageView> {
     const form = new FormData();
-    form.append("body", body);
+    if (body) form.append("body", body);
     if (clientId) form.append("clientId", clientId);
+    for (const a of attachments ?? []) {
+      if (Platform.OS === "web") {
+        const res = await fetch(a.uri);
+        const blob = await res.blob();
+        form.append("files", blob, a.name);
+      } else {
+        form.append("files", new File(a.uri) as any, a.name);
+      }
+    }
     return apiRequest<ChatMessageView>(
       `${API_BASE_URL}/chat/conversations/${conversationId}/messages`,
       { method: "POST", body: form }

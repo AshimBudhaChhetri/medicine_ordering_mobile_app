@@ -32,6 +32,11 @@ import {
   OrderTimelineRemarkItem,
 } from "../types/order";
 
+type ImagePickerAsset = import("expo-image-picker").ImagePickerAsset;
+const getImagePicker = () =>
+  // eslint-disable-next-line @typescript-eslint/no-require-imports -- lazy load to avoid native-module crash before rebuild
+  require("expo-image-picker") as typeof import("expo-image-picker");
+
 type Props = {
   visible: boolean;
   orderId: string;
@@ -157,6 +162,7 @@ export function OrderReviewSheet({ visible, orderId, orderNo, onClose }: Props) 
   const [isLoading, setIsLoading] = useState(false);
   const [loadError, setLoadError] = useState<string | null>(null);
   const [isSending, setIsSending] = useState(false);
+  const [isUploadingPhoto, setIsUploadingPhoto] = useState(false);
 
   const [comment, setComment] = useState("");
   const [stagedFiles, setStagedFiles] = useState<
@@ -216,6 +222,61 @@ export function OrderReviewSheet({ visible, orderId, orderNo, onClose }: Props) 
       }
     } catch (err: any) {
       Alert.alert("Picker Error", err?.message || "Failed to select document");
+    }
+  };
+
+  const appendPickedImage = (asset: ImagePickerAsset) => {
+    const name =
+      asset.fileName ||
+      `photo.${(asset.mimeType?.split("/")[1] || "jpg").replace("jpeg", "jpg")}`;
+    const picked: DocumentPicker.DocumentPickerAsset = {
+      uri: asset.uri,
+      name,
+      size: asset.fileSize,
+      mimeType: asset.mimeType ?? "image/jpeg",
+      lastModified: Date.now(),
+      file: undefined as any,
+    };
+    setStagedFiles((prev) => [...prev, picked]);
+  };
+
+  const handleOpenCamera = async () => {
+    try {
+      const ImagePicker = getImagePicker();
+      const perm = await ImagePicker.requestCameraPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert("Permission needed", "Camera permission is required to take photos.");
+        return;
+      }
+      const result = await ImagePicker.launchCameraAsync({ mediaTypes: ["images"], quality: 0.8 });
+      if (!result.canceled && result.assets?.[0]) {
+        setIsUploadingPhoto(true);
+        appendPickedImage(result.assets[0]);
+        setIsUploadingPhoto(false);
+      }
+    } catch (err: any) {
+      setIsUploadingPhoto(false);
+      Alert.alert("Camera unavailable", err?.message ?? "Rebuild the app to enable image picker.");
+    }
+  };
+
+  const handlePickImage = async () => {
+    try {
+      const ImagePicker = getImagePicker();
+      const perm = await ImagePicker.requestMediaLibraryPermissionsAsync();
+      if (!perm.granted) {
+        Alert.alert("Permission needed", "Photo library permission is required.");
+        return;
+      }
+      const result = await ImagePicker.launchImageLibraryAsync({ mediaTypes: ["images"], quality: 0.8 });
+      if (!result.canceled && result.assets?.[0]) {
+        setIsUploadingPhoto(true);
+        appendPickedImage(result.assets[0]);
+        setIsUploadingPhoto(false);
+      }
+    } catch (err: any) {
+      setIsUploadingPhoto(false);
+      Alert.alert("Image picker unavailable", err?.message ?? "Rebuild the app to enable image picker.");
     }
   };
 
@@ -348,71 +409,71 @@ export function OrderReviewSheet({ visible, orderId, orderNo, onClose }: Props) 
                     <Text style={styles.stagedChipName} numberOfLines={1}>
                       {file.name}
                     </Text>
-                    <Pressable
-                      onPress={() => removeStagedFile(index)}
-                      hitSlop={6}
-                    >
-                      <MaterialCommunityIcons
-                        name="close"
-                        size={14}
-                        color={colors.textSecondary}
-                      />
+                    <Pressable onPress={() => removeStagedFile(index)} hitSlop={6}>
+                      <MaterialCommunityIcons name="close" size={14} color={colors.textSecondary} />
                     </Pressable>
                   </View>
                 ))}
               </View>
             )}
 
-            <TextInput
-              style={styles.composerInput}
-              placeholder={replyTo ? "Write a reply..." : "Add a comment..."}
-              placeholderTextColor={colors.textMuted}
-              value={comment}
-              onChangeText={setComment}
-              multiline
-            />
-
-            <View style={styles.composerToolbar}>
+            <View style={styles.composerRow}>
               <Pressable
-                style={styles.attachButton}
-                onPress={pickFiles}
-                disabled={isSending}
-                hitSlop={6}
+                style={styles.cameraBtn}
+                onPress={handleOpenCamera}
+                disabled={isSending || isUploadingPhoto}
+                accessibilityLabel="Open camera"
               >
-                <MaterialCommunityIcons
-                  name="paperclip"
-                  size={19}
-                  color={colors.textSecondary}
-                />
-              </Pressable>
-
-              <Pressable
-                style={[
-                  styles.sendButton,
-                  !canSubmit && styles.sendButtonDisabled,
-                ]}
-                onPress={handleSubmit}
-                disabled={!canSubmit}
-              >
-                {isSending ? (
+                {isUploadingPhoto ? (
                   <ActivityIndicator size="small" color="#FFFFFF" />
                 ) : (
-                  <>
-                    <MaterialCommunityIcons
-                      name="send"
-                      size={15}
-                      color="#FFFFFF"
-                    />
-                    <Text style={styles.sendButtonText}>
-                      {stagedFiles.length > 0 && !comment.trim()
-                        ? "Attach"
-                        : replyTo
-                          ? "Reply"
-                          : "Comment"}
-                    </Text>
-                  </>
+                  <MaterialCommunityIcons name="camera-outline" size={20} color="#FFFFFF" />
                 )}
               </Pressable>
+
+              <View style={styles.inputWrap}>
+                <TextInput
+                  style={styles.composerInput}
+                  placeholder={replyTo ? "Write a reply..." : "Add a comment..."}
+                  placeholderTextColor={colors.textMuted}
+                  value={comment}
+                  onChangeText={setComment}
+                  multiline
+                />
+                {comment.trim().length === 0 && stagedFiles.length === 0 ? (
+                  <View style={styles.inputActions}>
+                    <Pressable
+                      style={styles.inputIconBtn}
+                      onPress={pickFiles}
+                      disabled={isSending || isUploadingPhoto}
+                      accessibilityLabel="Attach file"
+                    >
+                      <MaterialCommunityIcons name="paperclip" size={20} color={colors.textSecondary} />
+                    </Pressable>
+                    <Pressable
+                      style={styles.inputIconBtn}
+                      onPress={handlePickImage}
+                      disabled={isSending || isUploadingPhoto}
+                      accessibilityLabel="Pick image"
+                    >
+                      <MaterialCommunityIcons name="image-outline" size={20} color={colors.textSecondary} />
+                    </Pressable>
+                  </View>
+                ) : (
+                  <Pressable
+                    style={[styles.sendIconBtn, (!canSubmit || isSending) && styles.sendIconBtnDisabled]}
+                    onPress={handleSubmit}
+                    disabled={!canSubmit}
+                    accessibilityLabel="Send"
+                  >
+                    {isSending ? (
+                      <ActivityIndicator size="small" color="#FFFFFF" />
+                    ) : (
+                      <MaterialCommunityIcons name="send" size={18} color="#FFFFFF" />
+                    )}
+                  </Pressable>
+                )}
+              </View>
             </View>
           </View>
 
@@ -1062,8 +1123,8 @@ const styles = StyleSheet.create({
     justifyContent: "center",
   },
   composer: {
-    paddingHorizontal: 14,
-    paddingTop: 12,
+    paddingHorizontal: 12,
+    paddingTop: 10,
     paddingBottom: 10,
     backgroundColor: colors.card,
     borderBottomWidth: 1,
@@ -1108,54 +1169,64 @@ const styles = StyleSheet.create({
     fontSize: 11,
     color: colors.text,
   },
-  composerInput: {
-    minHeight: 44,
-    maxHeight: 120,
-    borderRadius: 12,
+  composerRow: {
+    flexDirection: "row",
+    alignItems: "flex-end",
+    gap: 10,
+  },
+  cameraBtn: {
+    width: 44,
+    height: 44,
+    borderRadius: 22,
+    backgroundColor: colors.primary,
+    justifyContent: "center",
+    alignItems: "center",
+  },
+  inputWrap: {
+    flex: 1,
+    flexDirection: "row",
+    alignItems: "flex-end",
     borderWidth: 1,
     borderColor: colors.border,
+    borderRadius: 22,
+    paddingLeft: 14,
+    paddingRight: 5,
+    minHeight: 44,
     backgroundColor: colors.surface,
-    paddingHorizontal: 12,
-    paddingVertical: 10,
+  },
+  composerInput: {
+    flex: 1,
+    minHeight: 42,
+    maxHeight: 120,
+    paddingTop: 10,
+    paddingBottom: 10,
+    paddingRight: 8,
     fontSize: 14,
     color: colors.text,
     textAlignVertical: "top",
   },
-  composerToolbar: {
+  inputActions: {
     flexDirection: "row",
     alignItems: "center",
-    justifyContent: "space-between",
-    marginTop: 8,
+    marginBottom: 4,
   },
-  attachButton: {
-    width: 36,
-    height: 36,
-    borderRadius: 8,
-    alignItems: "center",
+  inputIconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     justifyContent: "center",
-    borderWidth: 1,
-    borderColor: colors.border,
-    backgroundColor: colors.card,
-  },
-  sendButton: {
-    flexDirection: "row",
     alignItems: "center",
-    gap: 6,
+  },
+  sendIconBtn: {
+    width: 34,
+    height: 34,
+    borderRadius: 17,
     backgroundColor: colors.primary,
-    borderRadius: 9,
-    paddingHorizontal: 14,
-    height: 36,
-    minWidth: 96,
     justifyContent: "center",
+    alignItems: "center",
+    marginBottom: 5,
   },
-  sendButtonDisabled: {
-    opacity: 0.5,
-  },
-  sendButtonText: {
-    color: "#FFFFFF",
-    fontSize: 13,
-    fontWeight: "600",
-  },
+  sendIconBtnDisabled: { opacity: 0.5 },
   timelineContent: {
     padding: 16,
     gap: 18,

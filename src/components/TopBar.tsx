@@ -1,10 +1,30 @@
 import MaterialCommunityIcons from "@expo/vector-icons/MaterialCommunityIcons";
-import { router } from "expo-router";
+import { router, useFocusEffect } from "expo-router";
+import { useCallback, useEffect, useState } from "react";
 import { Pressable, StyleSheet, View } from "react-native";
 
+import {
+  getUnreadBadgeCount,
+  notificationService,
+  setUnreadBadgeCount,
+  subscribeUnreadBadge,
+} from "../services/notificationService";
 import { StockyLogo } from "./StockyLogo";
 
 export function TopBar() {
+  const [unread, setUnread] = useState(getUnreadBadgeCount());
+
+  useEffect(() => subscribeUnreadBadge(setUnread), []);
+
+  useFocusEffect(
+    useCallback(() => {
+      notificationService
+        .getUnreadCount()
+        .then(setUnreadBadgeCount)
+        .catch(() => {});
+    }, [])
+  );
+
   return (
     <View style={styles.topBar}>
       <View style={styles.logoCenterContainer} pointerEvents="none">
@@ -17,6 +37,7 @@ export function TopBar() {
         hitSlop={8}
       >
         <MaterialCommunityIcons name="bell-outline" size={24} color="#000000" />
+        {unread > 0 && <View style={styles.dot} />}
       </Pressable>
     </View>
   );
@@ -44,5 +65,17 @@ const styles = StyleSheet.create({
   },
   bellButton: {
     padding: 6,
+    position: "relative",
+  },
+  dot: {
+    position: "absolute",
+    top: 5,
+    right: 5,
+    width: 8,
+    height: 8,
+    borderRadius: 4,
+    backgroundColor: "#EF4444",
+    borderWidth: 1.5,
+    borderColor: "#FFFFFF",
   },
 });

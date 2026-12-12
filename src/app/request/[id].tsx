@@ -356,7 +356,7 @@ export default function OrderDetailsScreen() {
 
   const handleUpdateAllocation = async (item: OrderItem, nextQty: number) => {
     const currentOrder = orderRef.current;
-    if (!currentOrder) return;
+    if (!currentOrder || currentOrder.status !== "pending") return;
 
     if (allocationInFlightRef.current === 0) {
       rollbackSnapshotRef.current = currentOrder;
@@ -931,10 +931,10 @@ export default function OrderDetailsScreen() {
                     {/* Allocation Row */}
                     <View style={styles.allocationRow}>
                       <Text style={styles.allocationLabel}>
-                        {isSuperAdmin ? "Allocate Qty" : "Allocated Qty"}
+                        {isSuperAdmin && isPending ? "Allocate Qty" : "Allocated Qty"}
                       </Text>
 
-                      {isSuperAdmin ? (
+                      {isSuperAdmin && isPending ? (
                         <AllocateQtyControl
                           item={item}
                           resetKey={allocationResetKey}
